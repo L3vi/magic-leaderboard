@@ -21,9 +21,17 @@ import EditGamePage from "./pages/EditGamePage";
 import { SessionProvider } from "./context/SessionContext";
 import { NavigationProvider } from "./context/NavigationContext";
 import { ArtPreferenceProvider } from "./context/ArtPreferenceContext";
+import { useSwipeTabs } from "./hooks/useSwipeTabs";
 
-// Left-to-right order of the primary tabs — drives the slide-transition direction.
+// Left-to-right order of the primary tabs — drives swipe neighbors and the
+// slide-transition direction.
 const TAB_ORDER: TabType[] = ['players', 'games', 'stats'];
+
+const tabSlide = {
+  enter: (dir: 1 | -1) => ({ opacity: 0, x: dir * 20 }),
+  center: { opacity: 1, x: 0 },
+  exit: (dir: 1 | -1) => ({ opacity: 0, x: dir * -20 }),
+};
 
 function MainLayout() {
   const navigate = useNavigate();
@@ -69,6 +77,12 @@ function MainLayout() {
     window.scrollTo(0, 0);
   };
 
+  const tabContentRef = React.useRef<HTMLDivElement>(null);
+  useSwipeTabs(tabContentRef, (dir) => {
+    const next = TAB_ORDER[TAB_ORDER.indexOf(activeTab) + dir];
+    if (next) handleTabChange(next);
+  });
+
   // Handler to open new game page
   const handleNewGame = () => {
     if (document.activeElement instanceof HTMLElement) {
@@ -80,13 +94,18 @@ function MainLayout() {
   return (
     <>
       <Header activeTab={activeTab} setActiveTab={handleTabChange} onNewGame={handleNewGame} hideNewGameButton={location.pathname.startsWith('/edit-game/')} />
-      <div className="tab-content">
-        <AnimatePresence mode="wait" initial={false}>
+      <div className="tab-content" ref={tabContentRef}>
+        {/* `custom` hands the current direction to the already-unmounted tab, whose
+            own props are frozen at its last render; without it, the outgoing tab
+            slides using the previous switch's direction. */}
+        <AnimatePresence mode="wait" initial={false} custom={direction}>
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, x: direction * 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: direction * -20 }}
+            custom={direction}
+            variants={tabSlide}
+            initial="enter"
+            animate="center"
+            exit="exit"
             transition={{ duration: 0.15, ease: "easeInOut" }}
             className="tab-content-inner"
           >
