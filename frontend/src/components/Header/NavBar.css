@@ -326,12 +326,12 @@
   /* Vertical padding ends at 6.6px: 28.8px icon line + 2 * 6.6 + 2px border
      = 44px, the + button's minimized size. */
   .nav-item {
-    min-width: calc(80px - 32px * var(--nav-p));
-    padding: calc(10px - 3.4px * var(--nav-p)) calc(10px - 2px * var(--nav-p));
+    min-width: calc(80px - 40px * var(--nav-p));
+    padding: calc(10px - 3.4px * var(--nav-p)) calc(10px - 6px * var(--nav-p));
   }
 
   .nav-highlight {
-    --hl-inset: calc(6px + 6px * var(--nav-p));
+    --hl-inset: calc(6px + 4px * var(--nav-p));
   }
 
   .nav-icon {
@@ -343,6 +343,9 @@
   .nav-label {
     display: block;
     overflow: hidden;
+    white-space: nowrap;
+    /* The label's width would otherwise hold each tab open after it fades. */
+    max-width: calc(6em * (1 - var(--nav-p)));
     max-height: calc(1.2em * (1 - var(--nav-p)));
     margin-top: calc(0.1rem * (1 - var(--nav-p)));
     opacity: max(0, 1 - 2 * var(--nav-p));
