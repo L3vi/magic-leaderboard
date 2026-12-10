@@ -1,6 +1,8 @@
 
 import React from "react";
 import "./NavBar.css";
+import { useCollapseOnScroll } from "../../hooks/useCollapseOnScroll";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 
 /** The three primary content tabs. */
 export type TabType = "players" | "games" | "stats";
@@ -25,6 +27,10 @@ const NAV_ITEMS = [
 	{ label: "Add Game", icon: "+", isFab: true },
 ];
 
+// The underline is placed in CSS as a fraction of the tab group (the tabs are
+// equal-width), so it tracks the collapse animation frame-for-frame.
+const TAB_INDEX: Record<TabType, number> = { players: 0, games: 1, stats: 2 };
+
 /**
  * NavBar component for the Magic Leaderboard app.
  * - Responsive navigation bar for desktop and mobile.
@@ -34,8 +40,8 @@ const NAV_ITEMS = [
 
 const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hideNewGameButton = false }) => {
 	const navRef = React.useRef<HTMLDivElement>(null);
-	const tabRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
-	const [underlineStyle, setUnderlineStyle] = React.useState<React.CSSProperties>({});
+	const isMobile = useMediaQuery("(max-width: 639px)");
+	const collapsed = useCollapseOnScroll(isMobile);
 
 	// Keyboard navigation: allow arrow keys to move between tabs
 	const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
@@ -50,45 +56,13 @@ const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hid
 		}
 	};
 
-	// Update underline position and width when activeTab changes or on resize
-	React.useEffect(() => {
-		const idx = NAV_ITEMS.findIndex(item => item.tab === activeTab);
-		const el = tabRefs.current[idx];
-		if (el && navRef.current) {
-			const navRect = navRef.current.getBoundingClientRect();
-			const rect = el.getBoundingClientRect();
-			const inset = 6; // Inset to account for border radius
-			setUnderlineStyle({
-				left: rect.left - navRect.left + inset + "px",
-				width: rect.width - (inset * 2) + "px",
-			});
-		}
-	}, [activeTab]);
-
-	// Recalculate on window resize
-	React.useEffect(() => {
-		const handleResize = () => {
-			const idx = NAV_ITEMS.findIndex(item => item.tab === activeTab);
-			const el = tabRefs.current[idx];
-			if (el && navRef.current) {
-				const navRect = navRef.current.getBoundingClientRect();
-				const rect = el.getBoundingClientRect();
-				const inset = 8; // Inset to account for border radius
-				setUnderlineStyle(style => ({
-					...style,
-					left: rect.left - navRect.left + inset + "px",
-					width: rect.width - (inset * 2) + "px"
-				}));
-			}
-		};
-		window.addEventListener("resize", handleResize);
-		return () => window.removeEventListener("resize", handleResize);
-	}, [activeTab]);
-
 		return (
 			<>
-				<div className="nav-bar" role="tablist" aria-label="Main Navigation" ref={navRef}>
-					<div className="nav-tab-group">
+				<div className={`nav-bar${collapsed ? " nav-bar--collapsed" : ""}`} role="tablist" aria-label="Main Navigation" ref={navRef}>
+					<div
+						className="nav-tab-group"
+						style={{ "--active-idx": TAB_INDEX[activeTab] } as React.CSSProperties}
+					>
 						{/* Navigation Items */}
 						{NAV_ITEMS.filter(item => !item.isFab).map((item, idx) => (
 							<button
@@ -100,12 +74,12 @@ const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hid
 								role="tab"
 							onClick={() => setActiveTab(item.tab as TabType)}
 								onKeyDown={e => handleKeyDown(e, idx)}
-								ref={el => tabRefs.current[idx] = el}
 							>
 								<span className="nav-icon" aria-hidden="true">{item.icon}</span>
 								<span className="nav-label">{item.label}</span>
 							</button>
 						))}
+						<div className="nav-highlight" />
 					</div>
 					{/* Mobile FAB */}
 					{!hideNewGameButton && (
@@ -127,7 +101,6 @@ const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hid
 							<span className="nav-fab-label">New Game</span>
 						</button>
 					)}
-					<div className="nav-highlight" style={underlineStyle} />
 				</div>
 			</>
 		);

@@ -12,14 +12,18 @@
 }
 
 .nav-highlight {
+  --hl-inset: 6px;
   position: absolute;
-  bottom: 0;
+  bottom: -1px;
+  left: calc(var(--active-idx) * 100% / 3 + var(--hl-inset));
+  width: calc(100% / 3 - 2 * var(--hl-inset));
   height: 3px;
   background: var(--accent);
   border-radius: 2px;
-  transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: left var(--nav-dur, 0.3s) var(--nav-ease, ease),
+    width var(--nav-dur, 0.3s) var(--nav-ease, ease);
   z-index: 2;
+  pointer-events: none;
 }
 
 /* Layout styles */
@@ -39,6 +43,7 @@
 }
 
 .nav-tab-group {
+  position: relative;
   display: flex;
   flex-shrink: 1;
   background: rgba(30, 41, 59, 0.7);
@@ -49,17 +54,17 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(139, 92, 246, 0.1);
 }
 
-.nav-tab-group .nav-item:first-child {
+.nav-tab-group .nav-item:first-of-type {
   border-top-left-radius: 12px;
   border-bottom-left-radius: 12px;
 }
 
-.nav-tab-group .nav-item:last-child {
+.nav-tab-group .nav-item:last-of-type {
   border-top-right-radius: 12px;
   border-bottom-right-radius: 12px;
 }
 
-.nav-tab-group .nav-item:not(:last-child) {
+.nav-tab-group .nav-item:not(:last-of-type) {
   border-right: 1px solid rgba(139, 92, 246, 0.2);
 }
 
@@ -271,5 +276,94 @@
 @media (max-width: 639px) {
   .nav-fab-desktop {
     display: none;
+  }
+
+  /* Minimize on scroll (useCollapseOnScroll): scrolling down eases the bar
+     down to just the emoji; scrolling up brings the labels back. */
+  .nav-bar {
+    --nav-ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --nav-dur: 0.4s;
+    align-items: flex-end;
+  }
+
+  .nav-tab-group {
+    transition: border-radius var(--nav-dur) var(--nav-ease);
+  }
+
+  .nav-tab-group .nav-item:first-of-type,
+  .nav-tab-group .nav-item:last-of-type {
+    transition: color 0.18s, min-width var(--nav-dur) var(--nav-ease),
+      padding var(--nav-dur) var(--nav-ease), border-radius var(--nav-dur) var(--nav-ease);
+  }
+
+  .nav-item {
+    transition: color 0.18s, min-width var(--nav-dur) var(--nav-ease),
+      padding var(--nav-dur) var(--nav-ease);
+  }
+
+  .nav-icon {
+    display: block;
+    line-height: 1.2;
+    transition: transform var(--nav-dur) var(--nav-ease);
+  }
+
+  .nav-label {
+    display: block;
+    max-height: 1.2em;
+    overflow: hidden;
+    transition: max-height var(--nav-dur) var(--nav-ease),
+      opacity 0.2s ease, margin-top var(--nav-dur) var(--nav-ease);
+  }
+
+  /* Scaled rather than resized: animating width/height/font-size on a
+     backdrop-filter element re-lays it out every frame and steps in iOS Safari. */
+  .nav-fab {
+    transform-origin: bottom right;
+    transition: all 0.18s, transform var(--nav-dur) var(--nav-ease);
+  }
+
+  .nav-bar--collapsed .nav-item {
+    min-width: 48px;
+    padding: 6px 8px;
+  }
+
+  /* Pill shape when minimized; the underline pulls in so it clears the curve
+     on the outer tabs. */
+  .nav-bar--collapsed .nav-tab-group {
+    border-radius: 22px;
+  }
+
+  .nav-bar--collapsed .nav-tab-group .nav-item:first-of-type {
+    border-top-left-radius: 22px;
+    border-bottom-left-radius: 22px;
+  }
+
+  .nav-bar--collapsed .nav-tab-group .nav-item:last-of-type {
+    border-top-right-radius: 22px;
+    border-bottom-right-radius: 22px;
+  }
+
+  .nav-bar--collapsed .nav-highlight {
+    --hl-inset: 12px;
+  }
+
+  .nav-bar--collapsed .nav-icon {
+    transform: scale(0.85);
+  }
+
+  .nav-bar--collapsed .nav-label {
+    max-height: 0;
+    margin-top: 0;
+    opacity: 0;
+  }
+
+  .nav-bar--collapsed .nav-fab {
+    transform: scale(calc(44 / 56));
+  }
+}
+
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  .nav-bar {
+    --nav-dur: 0s;
   }
 }
