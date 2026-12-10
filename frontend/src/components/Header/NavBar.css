@@ -11,6 +11,24 @@
   position: relative;
 }
 
+/* Registered so they can be transitioned: --active-idx slides the underline
+   between tabs, --nav-p is the minimize progress (useCollapseOnScroll). */
+@property --active-idx {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --nav-p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.nav-tab-group {
+  transition: --active-idx var(--nav-dur, 0.3s) var(--nav-ease, ease);
+}
+
 .nav-highlight {
   --hl-inset: 6px;
   position: absolute;
@@ -20,8 +38,6 @@
   height: 3px;
   background: var(--accent);
   border-radius: 2px;
-  transition: left var(--nav-dur, 0.3s) var(--nav-ease, ease),
-    width var(--nav-dur, 0.3s) var(--nav-ease, ease);
   z-index: 2;
   pointer-events: none;
 }
@@ -278,87 +294,67 @@
     display: none;
   }
 
-  /* Minimize on scroll (useCollapseOnScroll): scrolling down eases the bar
-     down to just the emoji; scrolling up brings the labels back. */
+  /* Minimize on scroll (useCollapseOnScroll): every size below is
+     interpolated by --nav-p, which follows the scroll while the page moves
+     and eases to 0 or 1 when it stops. Minimized, the tab group and the +
+     button are both 44px tall with 22px corners, so their curves match. */
   .nav-bar {
     --nav-ease: cubic-bezier(0.32, 0.72, 0, 1);
     --nav-dur: 0.4s;
     align-items: flex-end;
+    transition: --nav-p var(--nav-dur) var(--nav-ease);
+  }
+
+  .nav-bar[data-nav-tracking] {
+    transition: none;
   }
 
   .nav-tab-group {
-    transition: border-radius var(--nav-dur) var(--nav-ease);
+    border-radius: calc(12px + 10px * var(--nav-p));
   }
 
-  .nav-tab-group .nav-item:first-of-type,
+  .nav-tab-group .nav-item:first-of-type {
+    border-top-left-radius: calc(12px + 10px * var(--nav-p));
+    border-bottom-left-radius: calc(12px + 10px * var(--nav-p));
+  }
+
   .nav-tab-group .nav-item:last-of-type {
-    transition: color 0.18s, min-width var(--nav-dur) var(--nav-ease),
-      padding var(--nav-dur) var(--nav-ease), border-radius var(--nav-dur) var(--nav-ease);
+    border-top-right-radius: calc(12px + 10px * var(--nav-p));
+    border-bottom-right-radius: calc(12px + 10px * var(--nav-p));
   }
 
+  /* Vertical padding ends at 6.6px: 28.8px icon line + 2 * 6.6 + 2px border
+     = 44px, the + button's minimized size. */
   .nav-item {
-    transition: color 0.18s, min-width var(--nav-dur) var(--nav-ease),
-      padding var(--nav-dur) var(--nav-ease);
+    min-width: calc(80px - 32px * var(--nav-p));
+    padding: calc(10px - 3.4px * var(--nav-p)) calc(10px - 2px * var(--nav-p));
+  }
+
+  .nav-highlight {
+    --hl-inset: calc(6px + 6px * var(--nav-p));
   }
 
   .nav-icon {
     display: block;
     line-height: 1.2;
-    transition: transform var(--nav-dur) var(--nav-ease);
+    transform: scale(calc(1 - 0.15 * var(--nav-p)));
   }
 
   .nav-label {
     display: block;
-    max-height: 1.2em;
     overflow: hidden;
-    transition: max-height var(--nav-dur) var(--nav-ease),
-      opacity 0.2s ease, margin-top var(--nav-dur) var(--nav-ease);
+    max-height: calc(1.2em * (1 - var(--nav-p)));
+    margin-top: calc(0.1rem * (1 - var(--nav-p)));
+    opacity: max(0, 1 - 2 * var(--nav-p));
   }
 
-  /* Scaled rather than resized: animating width/height/font-size on a
-     backdrop-filter element re-lays it out every frame and steps in iOS Safari. */
+  /* Scaled rather than resized: resizing a backdrop-filter element re-lays it
+     out every frame and steps in iOS Safari. No transform transition, or it
+     would trail the scroll. */
   .nav-fab {
     transform-origin: bottom right;
-    transition: all 0.18s, transform var(--nav-dur) var(--nav-ease);
-  }
-
-  .nav-bar--collapsed .nav-item {
-    min-width: 48px;
-    padding: 6px 8px;
-  }
-
-  /* Pill shape when minimized; the underline pulls in so it clears the curve
-     on the outer tabs. */
-  .nav-bar--collapsed .nav-tab-group {
-    border-radius: 22px;
-  }
-
-  .nav-bar--collapsed .nav-tab-group .nav-item:first-of-type {
-    border-top-left-radius: 22px;
-    border-bottom-left-radius: 22px;
-  }
-
-  .nav-bar--collapsed .nav-tab-group .nav-item:last-of-type {
-    border-top-right-radius: 22px;
-    border-bottom-right-radius: 22px;
-  }
-
-  .nav-bar--collapsed .nav-highlight {
-    --hl-inset: 12px;
-  }
-
-  .nav-bar--collapsed .nav-icon {
-    transform: scale(0.85);
-  }
-
-  .nav-bar--collapsed .nav-label {
-    max-height: 0;
-    margin-top: 0;
-    opacity: 0;
-  }
-
-  .nav-bar--collapsed .nav-fab {
-    transform: scale(calc(44 / 56));
+    transform: scale(calc(1 - 12 / 56 * var(--nav-p)));
+    transition: background 0.18s, border-color 0.18s, box-shadow 0.18s;
   }
 }
 

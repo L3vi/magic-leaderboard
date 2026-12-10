@@ -1,28 +1,52 @@
-import { useEffect, useState } from "react";
+import { useEffect, type RefObject } from "react";
 
-// Distance a gesture must travel in one direction before the state flips, so
-// finger jitter and tiny corrections don't make the bar flicker.
-const THRESHOLD = 12;
-// Never collapse this close to the top: the full bar belongs at rest.
-const TOP_ZONE = 24;
+// Scroll distance that takes the bar from full to minimized, so a partial
+// scroll gives a partial shrink (like Safari's toolbar).
+const RANGE = 56;
+// Once the finger is up, this long without a scroll event means momentum is
+// over too, and the bar settles fully open or fully minimized.
+const SETTLE_MS = 120;
+// A single-frame change this large is a jump (tab switch, scroll restore),
+// not a finger, so it animates instead of following.
+const JUMP = 0.5;
 
 /**
- * Safari-style minimizing toolbar: true while the user scrolls the window
- * down, false as soon as they scroll back up, return to the top, or reach the
- * bottom of the page.
+ * Safari-style minimizing toolbar. Writes `--nav-p` (0 = full, 1 = minimized)
+ * on the element: it follows the scroll 1:1 while the page moves, then, once
+ * the finger lifts, eases to whichever end the last movement was heading for.
+ * `data-nav-tracking` is set while it follows the scroll so CSS can turn its
+ * transition off.
  */
-export function useCollapseOnScroll(enabled = true): boolean {
-  const [collapsed, setCollapsed] = useState(false);
-
+export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled = true): void {
   useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
     if (!enabled) {
-      setCollapsed(false);
+      delete el.dataset.navTracking;
+      el.style.removeProperty("--nav-p");
       return;
     }
 
     let lastY: number | null = window.scrollY;
-    let travel = 0;
+    let p = 0;
+    let dir = 0;
     let frame = 0;
+    let settleTimer = 0;
+    let touching = false;
+
+    const show = (value: number, follow: boolean) => {
+      if (follow) el.dataset.navTracking = "";
+      else delete el.dataset.navTracking;
+      p = value;
+      el.style.setProperty("--nav-p", String(p));
+    };
+
+    const settle = () => {
+      settleTimer = 0;
+      if (touching) return;
+      if (p > 0 && p < 1) show(dir > 0 ? 1 : dir < 0 ? 0 : Math.round(p), false);
+      else delete el.dataset.navTracking;
+    };
 
     const update = () => {
       frame = 0;
@@ -38,32 +62,61 @@ export function useCollapseOnScroll(enabled = true): boolean {
         lastY = y;
         return;
       }
-      const maxY = document.documentElement.scrollHeight - window.innerHeight;
       const delta = y - lastY;
       lastY = y;
+      const maxY = document.documentElement.scrollHeight - window.innerHeight;
 
-      if (y <= TOP_ZONE || y >= maxY - 2) {
-        travel = 0;
-        setCollapsed(false);
+      if (y >= maxY - 2 && y > RANGE) {
+        if (p !== 0) show(0, false);
         return;
       }
-      if (delta === 0) return;
-      // Reset the running total whenever the direction changes.
-      travel = Math.sign(delta) === Math.sign(travel) ? travel + delta : delta;
-      if (travel > THRESHOLD) setCollapsed(true);
-      else if (travel < -THRESHOLD) setCollapsed(false);
+      if (delta !== 0) dir = Math.sign(delta);
+      // Capped by the distance from the top, so returning to the top always
+      // brings the full bar back by the time it arrives.
+      const step = (from: number) =>
+        Math.min(Math.max(from + delta / RANGE, 0), Math.min(1, Math.max(y, 0) / RANGE));
+      const next = step(p);
+      if (next === p) return;
+      if (Math.abs(next - p) > JUMP) {
+        show(next, false);
+        return;
+      }
+      // Pick up from wherever a running transition has got to, not its target.
+      if (el.dataset.navTracking === undefined) {
+        const shown = parseFloat(getComputedStyle(el).getPropertyValue("--nav-p"));
+        if (!Number.isNaN(shown)) p = shown;
+      }
+      show(step(p), true);
     };
 
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
+      clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(settle, SETTLE_MS);
+    };
+
+    // A finger held still mid-scroll keeps the bar where it is.
+    const onTouchStart = () => {
+      touching = true;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length > 0) return;
+      touching = false;
+      clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(settle, SETTLE_MS);
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
       if (frame) cancelAnimationFrame(frame);
+      clearTimeout(settleTimer);
     };
-  }, [enabled]);
-
-  return collapsed;
+  }, [ref, enabled]);
 }

@@ -28,7 +28,7 @@ const NAV_ITEMS = [
 ];
 
 // The underline is placed in CSS as a fraction of the tab group (the tabs are
-// equal-width), so it tracks the collapse animation frame-for-frame.
+// equal-width), so it follows the bar as it shrinks.
 const TAB_INDEX: Record<TabType, number> = { players: 0, games: 1, stats: 2 };
 
 /**
@@ -41,7 +41,7 @@ const TAB_INDEX: Record<TabType, number> = { players: 0, games: 1, stats: 2 };
 const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hideNewGameButton = false }) => {
 	const navRef = React.useRef<HTMLDivElement>(null);
 	const isMobile = useMediaQuery("(max-width: 639px)");
-	const collapsed = useCollapseOnScroll(isMobile);
+	useCollapseOnScroll(navRef, isMobile);
 
 	// Keyboard navigation: allow arrow keys to move between tabs
 	const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
@@ -58,7 +58,7 @@ const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hid
 
 		return (
 			<>
-				<div className={`nav-bar${collapsed ? " nav-bar--collapsed" : ""}`} role="tablist" aria-label="Main Navigation" ref={navRef}>
+				<div className="nav-bar" role="tablist" aria-label="Main Navigation" ref={navRef}>
 					<div
 						className="nav-tab-group"
 						style={{ "--active-idx": TAB_INDEX[activeTab] } as React.CSSProperties}
