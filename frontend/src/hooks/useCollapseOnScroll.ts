@@ -27,6 +27,10 @@ export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled 
       return;
     }
 
+    // What is scrolling: the window on the main tabs, an overlay page
+    // (PageShell's .page-shell) while one is open.
+    let source: Element | null = null;
+    let lastSource: Element | null = null;
     let lastY: number | null = window.scrollY;
     let p = 0;
     let dir = 0;
@@ -51,30 +55,36 @@ export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled 
     const update = () => {
       frame = 0;
       // The overlay scroll lock (PageShell) pins <body> and later jumps the
-      // window back to where it was. Neither is the user scrolling, so drop
-      // the baseline and pick it up again from the first event after.
-      if (document.documentElement.classList.contains("modal-open")) {
+      // window back to where it was. Neither is the user scrolling.
+      if (!source && document.documentElement.classList.contains("modal-open")) {
         lastY = null;
         return;
       }
-      const y = window.scrollY;
-      if (lastY === null) {
+      const maxY = source
+        ? source.scrollHeight - source.clientHeight
+        : document.documentElement.scrollHeight - window.innerHeight;
+      // Clamped: Safari's rubber-band bounce past either end springs back
+      // the other way and would read as a scroll in that direction.
+      const raw = source ? source.scrollTop : window.scrollY;
+      const y = Math.min(Math.max(raw, 0), Math.max(maxY, 0));
+      if (lastY === null || source !== lastSource) {
+        lastSource = source;
         lastY = y;
         return;
       }
       const delta = y - lastY;
       lastY = y;
-      const maxY = document.documentElement.scrollHeight - window.innerHeight;
 
       if (y >= maxY - 2 && y > RANGE) {
         if (p !== 0) show(0, false);
         return;
       }
       if (delta !== 0) dir = Math.sign(delta);
-      // Capped by the distance from the top, so returning to the top always
-      // brings the full bar back by the time it arrives.
-      const step = (from: number) =>
-        Math.min(Math.max(from + delta / RANGE, 0), Math.min(1, Math.max(y, 0) / RANGE));
+      // Scrolling up is capped by the distance from the top, so the full bar
+      // is back by the time the top arrives. Not scrolling down: a page opened
+      // with the bar minimized would otherwise grow it on the way down.
+      const cap = delta < 0 ? Math.min(1, y / RANGE) : 1;
+      const step = (from: number) => Math.min(Math.max(from + delta / RANGE, 0), cap);
       const next = step(p);
       if (next === p) return;
       if (Math.abs(next - p) > JUMP) {
@@ -89,7 +99,12 @@ export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled 
       show(step(p), true);
     };
 
-    const onScroll = () => {
+    const onScroll = (e: Event) => {
+      const t = e.target;
+      if (t instanceof Element) {
+        if (!t.classList.contains("page-shell")) return;
+        source = t;
+      } else source = null;
       if (!frame) frame = requestAnimationFrame(update);
       clearTimeout(settleTimer);
       settleTimer = window.setTimeout(settle, SETTLE_MS);
@@ -106,12 +121,13 @@ export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled 
       settleTimer = window.setTimeout(settle, SETTLE_MS);
     };
 
-    window.addEventListener("scroll", onScroll, { passive: true });
+    // Capture, because element scroll events don't bubble to the window.
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("touchcancel", onTouchEnd, { passive: true });
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("touchcancel", onTouchEnd);
