@@ -23,7 +23,7 @@ const EditGamePage: React.FC = () => {
 
   if (!game) {
     return (
-      <PageShell title="Game Not Found" onClose={handleClose}>
+      <PageShell presentation="sheet" title="Game Not Found" onClose={handleClose}>
         <p>The game could not be found.</p>
       </PageShell>
     );
@@ -76,6 +76,7 @@ const EditGamePage: React.FC = () => {
 
   return (
     <PageShell
+      presentation="sheet"
       title="Edit Game"
       onClose={handleClose}
       backLabel="← Cancel"

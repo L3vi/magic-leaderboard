@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation, Navigate, useNavigationType } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import "./styles/global.css";
 import Header from "./components/Header/Header";
@@ -20,8 +20,10 @@ import ManageSeasonPage from "./pages/ManageSeasonPage";
 import EditGamePage from "./pages/EditGamePage";
 import { SessionProvider } from "./context/SessionContext";
 import { NavigationProvider } from "./context/NavigationContext";
+import { OverlayTransitionProvider, isSheetPath, type OverlayTransition } from "./context/OverlayTransitionContext";
 import { ArtPreferenceProvider } from "./context/ArtPreferenceContext";
 import { useSwipeTabs } from "./hooks/useSwipeTabs";
+import { historyIndex, setHistoryTitle } from "./context/historyTitles";
 
 // Left-to-right order of the primary tabs — drives swipe neighbors and the
 // slide-transition direction.
@@ -68,7 +70,55 @@ function MainLayout() {
     }
   }, [location.pathname]);
 
+  const isTabRoot = (path: string) => path === '/players' || path === '/games' || path === '/stats';
+  const overlayOpen = !isTabRoot(location.pathname);
+  const pushOpen = overlayOpen && !isSheetPath(location.pathname);
+
+  // History position of the tab list the overlays were opened from, so a tab
+  // tap can pop straight back to it (like tapping a tab in an iOS app).
+  const rootIdxRef = React.useRef<number | undefined>(undefined);
+  const pendingTabRef = React.useRef<TabType | null>(null);
+  React.useEffect(() => {
+    if (!isTabRoot(location.pathname)) return;
+    const idx = historyIndex();
+    rootIdxRef.current = idx;
+    const tab = getTabFromPath(location.pathname);
+    setHistoryTitle(idx, tab[0].toUpperCase() + tab.slice(1));
+    // Finish a "switch tab from deep inside another one": now that we're back
+    // at the list, swap it for the requested tab in place.
+    const pending = pendingTabRef.current;
+    if (pending) {
+      pendingTabRef.current = null;
+      if (pending !== tab) {
+        setDirection(TAB_ORDER.indexOf(pending) >= TAB_ORDER.indexOf(tab) ? 1 : -1);
+        navigate(`/${pending}`, { replace: true });
+        window.scrollTo(0, 0);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
+  React.useEffect(() => {
+    document.body.classList.toggle('push-open', pushOpen);
+  }, [pushOpen]);
+
   const handleTabChange = (tab: TabType) => {
+    if (overlayOpen) {
+      const cur = historyIndex();
+      const root = rootIdxRef.current;
+      if (cur !== undefined && root !== undefined && root < cur) {
+        if (tab !== activeTab) pendingTabRef.current = tab;
+        navigate(root - cur);
+      } else {
+        // Opened straight into a detail page (no list behind it in history).
+        navigate(`/${tab}`, { replace: true });
+      }
+      return;
+    }
+    if (tab === activeTab) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     setDirection(TAB_ORDER.indexOf(tab) >= TAB_ORDER.indexOf(activeTab) ? 1 : -1);
     navigate(`/${tab}`);
     // Switching tabs is a fresh view — start at the top (the tabs share the
@@ -132,13 +182,30 @@ function AnimatedRoutes() {
                        location.pathname === '/manage-season' ||
                        location.pathname.startsWith('/edit-game/');
   
+  const navType = useNavigationType();
+  const prevPathRef = React.useRef(location.pathname);
+  const transition = React.useMemo<OverlayTransition>(
+    () => ({
+      pop: navType !== "PUSH",
+      fromSheet: isSheetPath(prevPathRef.current),
+      toSheet: isSheetPath(location.pathname),
+    }),
+    // Recompute only when the location changes, so prevPathRef is still the
+    // page being left.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [location.key]
+  );
+  React.useEffect(() => {
+    prevPathRef.current = location.pathname;
+  }, [location.pathname]);
+
   return (
-    <>
+    <OverlayTransitionProvider value={transition}>
       {/* MainLayout is always rendered */}
       <MainLayout />
       
       {/* Detail pages overlay on top */}
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence initial={false} custom={transition}>
         {isDetailPage && (
           <motion.div key={location.pathname}>
             <Routes location={location}>
@@ -158,7 +225,7 @@ function AnimatedRoutes() {
           </motion.div>
         )}
       </AnimatePresence>
-    </>
+    </OverlayTransitionProvider>
   );
 }
 

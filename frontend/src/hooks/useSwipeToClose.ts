@@ -31,7 +31,8 @@ const isStandalone = () =>
 export function useSwipeToClose(
   ref: RefObject<HTMLElement | null>,
   x: MotionValue<number>,
-  onClose: () => void
+  onClose: () => void,
+  enabled = true
 ) {
   // Pages recreate onClose every render; keep the latest without re-binding.
   const onCloseRef = useRef(onClose);
@@ -39,7 +40,7 @@ export function useSwipeToClose(
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || !isStandalone()) return;
+    if (!el || !enabled || !isStandalone()) return;
 
     let startX = 0;
     let startY = 0;
@@ -114,5 +115,5 @@ export function useSwipeToClose(
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchCancel);
     };
-  }, [ref, x]);
+  }, [ref, x, enabled]);
 }

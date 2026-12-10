@@ -144,7 +144,7 @@ const ManageSeasonPage: React.FC = () => {
   };
 
   return (
-    <PageShell title="Manage Season" onClose={close}>
+    <PageShell presentation="sheet" title="Manage Season" onClose={close}>
         {!current ? (
           <div className="ms-empty">No active season to manage.</div>
         ) : (
@@ -233,7 +233,7 @@ const ManageSeasonPage: React.FC = () => {
                       : "Archive this season? It’ll disappear from the switcher, but you can restore it anytime from the Archived list."}
                   </div>
                   <div className="ms-confirm-actions">
-                    <button className="btn btn-tertiary btn-sm" onClick={() => setConfirming(false)} disabled={busy}>Cancel</button>
+                    <button className="btn btn-secondary btn-sm" onClick={() => setConfirming(false)} disabled={busy}>Cancel</button>
                     <button
                       className={`btn btn-sm ${isEmpty ? "btn-danger" : "btn-primary"}`}
                       onClick={isEmpty ? handleDelete : handleArchive}

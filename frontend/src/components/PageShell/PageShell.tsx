@@ -1,9 +1,11 @@
 import React, { ReactNode } from "react";
-import { motion, useMotionValue } from "framer-motion";
+import { motion, useMotionValue, useTransform, type Variants, type Transition } from "framer-motion";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useScrollRestoration } from "../../hooks/useScrollRestoration";
 import { useSwipeToClose } from "../../hooks/useSwipeToClose";
-import { useNavigationAnimation } from "../../context/NavigationContext";
+import { useSwipeDownToClose } from "../../hooks/useSwipeDownToClose";
+import { useOverlayTransition, type OverlayTransition } from "../../context/OverlayTransitionContext";
+import { historyIndex, getHistoryTitle, setHistoryTitle } from "../../context/historyTitles";
 import "./PageShell.css";
 
 interface PageShellProps {
@@ -11,7 +13,10 @@ interface PageShellProps {
   title: string;
   /** Called on the back button and on Escape. */
   onClose: () => void;
-  /** Back button label (top-left). Defaults to "← Back". */
+  /**
+   * Back button label (top-left). Defaults to the previous page's name for a
+   * push page ("‹ Anson"), else "← Back".
+   */
   backLabel?: string;
   /** Optional top-right header action (e.g. Edit / Delete). */
   headerAction?: ReactNode;
@@ -31,11 +36,52 @@ interface PageShellProps {
    * color on a color-stats page). Falls back to the site's purple theme.
    */
   backdropTint?: string;
+  /**
+   * "push" (default): slides in from the right over the page it came from and
+   * closes with a swipe from the left edge. For browsing deeper into data.
+   * "sheet": rises from the bottom as a card and closes by pulling it down.
+   * For self-contained tasks (create / edit forms).
+   */
+  presentation?: "push" | "sheet";
   loading?: boolean;
   error?: string;
   /** Optional: not rendered while `loading` or `error` is shown. */
   children?: ReactNode;
 }
+
+// iOS's own navigation curve: quick start, long soft landing.
+const EASE: Transition["ease"] = [0.32, 0.72, 0, 1];
+const PUSH_T: Transition = { type: "tween", duration: 0.35, ease: EASE };
+const SHEET_T: Transition = { type: "tween", duration: 0.4, ease: EASE };
+// How far the page underneath shifts left while another is pushed over it.
+const UNDERLAP = 0.3;
+const W = () => window.innerWidth;
+const H = () => window.innerHeight;
+
+// Which of the two overlay layers is on top during a transition: the incoming
+// one, except when going back or leaving a sheet (the leaving page covers).
+const layerVariants: Variants = {
+  enter: (c: OverlayTransition) => ({ zIndex: c.pop || c.fromSheet ? 100 : 101 }),
+  center: {},
+  exit: (c: OverlayTransition) => ({ zIndex: c.pop || c.fromSheet ? 101 : 100 }),
+};
+
+const pushVariants: Variants = {
+  enter: (c: OverlayTransition) => ({ x: c.pop ? -W() * UNDERLAP : c.fromSheet ? 0 : W() }),
+  center: { x: 0, transition: PUSH_T },
+  // Forward to a sheet: stay put underneath it (the -1 keeps the exit running
+  // as long as the sheet's entrance, so this page doesn't vanish early).
+  exit: (c: OverlayTransition) => ({
+    x: c.pop ? W() : c.toSheet ? -1 : -W() * UNDERLAP,
+    transition: PUSH_T,
+  }),
+};
+
+const sheetVariants: Variants = {
+  enter: () => ({ y: H() }),
+  center: { y: 0, transition: SHEET_T },
+  exit: () => ({ y: H(), transition: SHEET_T }),
+};
 
 // Body scroll lock is refcounted across PageShell instances. During an
 // overlay→overlay navigation, framer-motion's AnimatePresence keeps the
@@ -92,16 +138,30 @@ const releaseScrollLock = () => {
 const PageShell: React.FC<PageShellProps> = ({
   title,
   onClose,
-  backLabel = "← Back",
+  backLabel,
   headerAction,
   contentVariant = "padded",
   backdropImage,
   backdropTint,
+  presentation = "push",
   loading = false,
   error,
   children,
 }) => {
-  const { skipAnimationRef, setSkipAnimation } = useNavigationAnimation();
+  const isSheet = presentation === "sheet";
+  const transition = useOverlayTransition();
+  // Freeze the navigation this page was opened by, for its entrance.
+  const [openedBy] = React.useState(transition);
+
+  const [idx] = React.useState(historyIndex);
+  React.useEffect(() => {
+    if (!loading) setHistoryTitle(idx, title);
+  }, [idx, title, loading]);
+  const prevTitle = isSheet ? undefined : getHistoryTitle(idx === undefined ? undefined : idx - 1);
+  // Like iOS: name the previous page when it fits, otherwise plain "Back" (a
+  // long name would run into the centered title).
+  const resolvedBackLabel =
+    backLabel ?? (prevTitle && prevTitle.length <= 9 ? `‹ ${prevTitle}` : prevTitle ? "‹ Back" : "← Back");
   const shellRef = React.useRef<HTMLDivElement>(null);
 
   // Restore the scroll position when this page is revisited via Back. Overlay
@@ -118,9 +178,18 @@ const PageShell: React.FC<PageShellProps> = ({
 
   useEscapeKey(onClose);
 
-  // Swipe right from the left edge to close (the page follows the finger).
-  const swipeX = useMotionValue(0);
-  useSwipeToClose(shellRef, swipeX, onClose);
+  // Push: swipe right from the left edge. Sheet: pull down. The page follows
+  // the finger through `offset`, which is also the value the open/close
+  // animation drives.
+  const offset = useMotionValue(0);
+  useSwipeToClose(shellRef, offset, onClose, !isSheet);
+  useSwipeDownToClose(shellRef, offset, onClose, isSheet, ".page-shell__header");
+  // Dim what's underneath, fading out as the page is dragged away.
+  const scrimOpacity = useTransform(offset, (v) => {
+    const span = isSheet ? H() : W();
+    const max = isSheet ? 0.5 : 0.2;
+    return max * Math.min(1, Math.max(0, 1 - v / span));
+  });
 
   // iOS keyboard: a fixed, full-height overlay keeps its layout-viewport height
   // when the keyboard shrinks the *visual* viewport, so everything under the
@@ -146,40 +215,36 @@ const PageShell: React.FC<PageShellProps> = ({
     };
   }, []);
 
-  // Skip the entrance animation when navigating back (set by NavigationContext).
-  const animationProps = skipAnimationRef.current
-    ? {
-        initial: { opacity: 1, y: 0 },
-        animate: { opacity: 1, y: 0 },
-        exit: { opacity: 0, y: 20 },
-        transition: { duration: 0 },
-      }
-    : {
-        initial: { opacity: 0, y: 20 },
-        animate: { opacity: 1, y: 0 },
-        exit: { opacity: 0, y: 20 },
-        transition: { duration: 0.15, ease: "easeOut" as const },
-      };
-
-  React.useEffect(() => {
-    return () => {
-      setSkipAnimation(false);
-    };
-  }, [setSkipAnimation]);
-
   const contentClass = `page-shell__content page-shell__content--${contentVariant}`;
-  const shellClass = backdropImage ? "page-shell page-shell--has-backdrop" : "page-shell";
+  const shellClass = [
+    "page-shell",
+    isSheet ? "page-shell--sheet" : "page-shell--push",
+    backdropImage ? "page-shell--has-backdrop" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <motion.div
+      className="page-layer"
+      variants={layerVariants}
+      custom={openedBy}
+      initial="enter"
+      animate="center"
+      exit="exit"
+    >
+      <motion.div className="page-layer__scrim" style={{ opacity: scrimOpacity }} aria-hidden="true" />
+    <motion.div
       ref={shellRef}
       className={shellClass}
+      variants={isSheet ? sheetVariants : pushVariants}
+      custom={openedBy}
       style={{
-        x: swipeX,
+        ...(isSheet ? { y: offset } : { x: offset }),
         ...(backdropTint ? ({ "--backdrop-tint": backdropTint } as React.CSSProperties) : {}),
       }}
-      {...animationProps}
     >
+      {isSheet && <div className="page-shell__grabber" aria-hidden="true" />}
       {backdropImage && (
         <div className="page-shell__backdrop" aria-hidden="true">
           <div
@@ -190,8 +255,12 @@ const PageShell: React.FC<PageShellProps> = ({
         </div>
       )}
       <div className="page-shell__header">
-        <button className="btn btn-tertiary" onClick={onClose} aria-label={backLabel}>
-          {backLabel}
+        <button
+          className="btn btn-secondary page-shell__back"
+          onClick={onClose}
+          aria-label={prevTitle ? `Back to ${prevTitle}` : resolvedBackLabel}
+        >
+          {resolvedBackLabel}
         </button>
         <h1>{title}</h1>
         {headerAction ? (
@@ -211,6 +280,7 @@ const PageShell: React.FC<PageShellProps> = ({
           children
         )}
       </div>
+    </motion.div>
     </motion.div>
   );
 };

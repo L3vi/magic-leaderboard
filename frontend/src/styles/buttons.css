@@ -106,38 +106,6 @@
   box-shadow: 0 2px 8px rgba(239, 68, 68, 0.2);
 }
 
-/* Tertiary Button - Subtle Background for secondary actions */
-.btn-tertiary {
-  border-radius: var(--radius-full);
-  background: var(--primary-rgba-10);
-  border: 1px solid var(--border-subtle);
-  color: var(--primary);
-  padding: 0.5rem 1rem;
-  font-size: 0.95rem;
-  font-weight: 500;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn-tertiary:hover:not(:disabled) {
-    background: var(--primary-rgba-10);
-    border-color: var(--border-primary);
-    color: var(--primary-dark);
-    box-shadow: 0 2px 12px rgba(139, 92, 246, 0.15);
-  }
-}
-
-.btn-tertiary:active:not(:disabled),
-.btn-tertiary:focus {
-  background: var(--primary-rgba-10);
-  border-color: var(--border-primary);
-  color: var(--primary-dark);
-}
-
-.btn-tertiary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 /* Compact Button Variant */
 .btn-sm {
   padding: 0.5rem 0.75rem;

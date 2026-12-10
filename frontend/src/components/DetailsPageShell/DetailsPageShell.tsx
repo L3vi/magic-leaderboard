@@ -40,7 +40,7 @@ const DetailsPageShell: React.FC<DetailsPageShellProps> = ({
     backdropTint={backdropTint}
     headerAction={
       onEdit && (
-        <button className="btn btn-tertiary" onClick={onEdit} aria-label="Edit">
+        <button className="btn btn-primary" onClick={onEdit} aria-label="Edit">
           ✎ Edit
         </button>
       )

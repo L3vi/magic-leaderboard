@@ -128,14 +128,6 @@ body {
   outline: 2px solid var(--primary);
 }
 
-/* ===================== */
-/* Shared Detail Page Styles */
-/* ===================== */
-.back-button,
-.edit-button {
-  /* Uses .btn and .btn-tertiary utility classes */
-}
-
 /* --- Unified section headings ---
    One visual language for section titles across every detail / stats page:
    clean normal-case, semantic heading elements. Use .section-heading for the

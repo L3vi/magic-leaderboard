@@ -105,7 +105,7 @@ const NewSessionPage: React.FC = () => {
   };
 
   return (
-    <PageShell title="New Season" onClose={close}>
+    <PageShell presentation="sheet" title="New Season" onClose={close}>
         <div className="session-form">
           <label className="session-field">
             <span className="session-field__label">Season name</span>

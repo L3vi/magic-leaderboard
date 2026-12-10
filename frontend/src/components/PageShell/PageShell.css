@@ -200,3 +200,99 @@
     padding: 1rem;
   }
 }
+
+/* ===================== */
+/* Presentations         */
+/* ===================== */
+/* Each overlay page sits in its own layer: a scrim dimming whatever is
+   underneath, then the page. PageShell animates the layer's z-index so the
+   right page covers the other during a transition. */
+.page-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.page-layer__scrim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+/* Push: a soft shadow on the leading edge sells the "card slid over" depth
+   while it's moving or being dragged. */
+.page-shell--push {
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Sheet: a card that stops short of the top, so the dimmed page behind shows
+   it can be pulled away. */
+.page-shell--sheet {
+  top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.4);
+  overscroll-behavior: contain;
+}
+
+/* The sheet already clears the status bar, so its header drops the inset. */
+.page-shell--sheet .page-shell__header {
+  padding-top: 1.25rem;
+}
+
+.page-shell__grabber {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 11;
+}
+.page-shell__grabber::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  margin-left: -18px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--foreground) 35%, transparent);
+}
+
+@media (max-width: 639px) {
+  .page-shell--sheet .page-shell__header {
+    padding-top: 1.1rem;
+  }
+}
+
+/* Wide screens: a centered card rather than a full-width slab. */
+@media (min-width: 768px) {
+  .page-shell--sheet {
+    top: 2rem;
+    left: max(0px, calc((100vw - 720px) / 2));
+    right: max(0px, calc((100vw - 720px) / 2));
+  }
+}
+
+/* Back names the previous page; long commander names get cut short. */
+.page-shell__back {
+  max-width: 30vw;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phone: the tab bar stays on screen over browsing (push) pages, as in iOS
+   apps, so a deep page still reads as part of the app. The header it lives in
+   is hidden under overlays; the bar opts back in and rises above the page.
+   Sheets still cover it. */
+@media (max-width: 639px) {
+  body.push-open .nav-bar-mobile {
+    visibility: visible;
+  }
+  body.push-open .nav-bar-mobile .nav-bar {
+    z-index: 200;
+  }
+  .page-shell--push .page-shell__content {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+}
