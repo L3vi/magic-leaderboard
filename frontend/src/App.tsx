@@ -73,7 +73,7 @@ function MainLayout() {
 
   const isTabRoot = (path: string) => path === '/players' || path === '/games' || path === '/stats';
   const overlayOpen = !isTabRoot(location.pathname);
-  const pushOpen = overlayOpen && !isSheetPath(location.pathname);
+  const sheetOpen = isSheetPath(location.pathname);
 
   // History position of the tab list the overlays were opened from, so a tab
   // tap can pop straight back to it (like tapping a tab in an iOS app).
@@ -100,8 +100,8 @@ function MainLayout() {
   }, [location.key]);
 
   React.useEffect(() => {
-    document.body.classList.toggle('push-open', pushOpen);
-  }, [pushOpen]);
+    document.body.classList.toggle('sheet-open', sheetOpen);
+  }, [sheetOpen]);
 
   const handleTabChange = (tab: TabType) => {
     if (overlayOpen) {

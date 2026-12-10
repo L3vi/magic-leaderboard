@@ -284,12 +284,14 @@
 /* Phone: the tab bar stays on screen over browsing (push) pages, as in iOS
    apps, so a deep page still reads as part of the app. The header it lives in
    is hidden under overlays; the bar opts back in and rises above the page.
-   Sheets still cover it. */
+   Sheets still cover it. Keyed off the sheet route rather than "a push page
+   is open": that route changes before a closing page finishes sliding out,
+   and the bar would vanish for the slide and pop back after it. */
 @media (max-width: 639px) {
-  body.push-open .nav-bar-mobile {
+  body.modal-open:not(.sheet-open) .nav-bar-mobile {
     visibility: visible;
   }
-  body.push-open .nav-bar-mobile .nav-bar {
+  body.modal-open:not(.sheet-open) .nav-bar-mobile .nav-bar {
     z-index: 200;
   }
   .page-shell--push .page-shell__content {
