@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { animate, type MotionValue } from 'framer-motion';
+import { markOwnBack } from '../context/edgeSwipe';
 
 // A swipe must begin this close to the left edge. Wide enough to be easy to
 // hit, narrow enough that a stray horizontal drag mid-screen does nothing.
@@ -47,6 +48,7 @@ export function useSwipeToClose(
     let startT = 0;
     let tracking = false; // touch began at the edge, still watching it
     let dragging = false; // committed to a horizontal swipe
+    let systemWentBack = false; // iOS's own edge swipe popped history mid-touch
 
     const settleBack = () => {
       animate(x, 0, { type: 'spring', stiffness: 500, damping: 40 });
@@ -60,6 +62,7 @@ export function useSwipeToClose(
       const t = e.touches[0];
       tracking = t.clientX <= EDGE_PX;
       dragging = false;
+      systemWentBack = false;
       startX = t.clientX;
       startY = t.clientY;
       startT = e.timeStamp;
@@ -89,11 +92,15 @@ export function useSwipeToClose(
       tracking = false;
       if (!dragging) return;
       dragging = false;
+      if (systemWentBack) return;
       const dx = x.get();
       const velocity = dx / Math.max(1, e.timeStamp - startT);
       const width = el.clientWidth || window.innerWidth;
       if (dx > width * CLOSE_FRACTION || velocity > CLOSE_VELOCITY) {
-        animate(x, width, { duration: 0.15, ease: 'easeOut' }).then(() => onCloseRef.current());
+        markOwnBack();
+        animate(x, width, { duration: 0.15, ease: 'easeOut' }).then(() => {
+          if (!systemWentBack) onCloseRef.current();
+        });
       } else {
         settleBack();
       }
@@ -105,11 +112,18 @@ export function useSwipeToClose(
       dragging = false;
     };
 
+    // A fast swipe can trigger iOS's Back and ours together; let iOS's win.
+    const onPopState = () => {
+      systemWentBack = true;
+    };
+
+    window.addEventListener('popstate', onPopState);
     el.addEventListener('touchstart', onTouchStart, { passive: true });
     el.addEventListener('touchmove', onTouchMove, { passive: false });
     el.addEventListener('touchend', onTouchEnd);
     el.addEventListener('touchcancel', onTouchCancel);
     return () => {
+      window.removeEventListener('popstate', onPopState);
       el.removeEventListener('touchstart', onTouchStart);
       el.removeEventListener('touchmove', onTouchMove);
       el.removeEventListener('touchend', onTouchEnd);

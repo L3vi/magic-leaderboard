@@ -13,6 +13,8 @@ export interface OverlayTransition {
   fromSheet: boolean;
   /** The page being opened is a sheet. */
   toSheet: boolean;
+  /** iOS already animated this Back with its edge swipe; just swap pages. */
+  instant: boolean;
 }
 
 export const SHEET_PATHS = ["/new-game", "/new-session", "/manage-season", "/edit-game/"];
@@ -22,6 +24,7 @@ const OverlayTransitionContext = createContext<OverlayTransition>({
   pop: false,
   fromSheet: false,
   toSheet: false,
+  instant: false,
 });
 
 export const OverlayTransitionProvider = OverlayTransitionContext.Provider;

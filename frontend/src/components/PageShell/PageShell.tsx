@@ -6,6 +6,7 @@ import { useSwipeToClose } from "../../hooks/useSwipeToClose";
 import { useSwipeDownToClose } from "../../hooks/useSwipeDownToClose";
 import { useOverlayTransition, type OverlayTransition } from "../../context/OverlayTransitionContext";
 import { historyIndex, getHistoryTitle, setHistoryTitle } from "../../context/historyTitles";
+import { markOwnBack } from "../../context/edgeSwipe";
 import "./PageShell.css";
 
 interface PageShellProps {
@@ -53,6 +54,7 @@ interface PageShellProps {
 const EASE: Transition["ease"] = [0.32, 0.72, 0, 1];
 const PUSH_T: Transition = { type: "tween", duration: 0.35, ease: EASE };
 const SHEET_T: Transition = { type: "tween", duration: 0.4, ease: EASE };
+const NO_T: Transition = { duration: 0 };
 // How far the page underneath shifts left while another is pushed over it.
 const UNDERLAP = 0.3;
 const W = () => window.innerWidth;
@@ -68,19 +70,19 @@ const layerVariants: Variants = {
 
 const pushVariants: Variants = {
   enter: (c: OverlayTransition) => ({ x: c.pop ? -W() * UNDERLAP : c.fromSheet ? 0 : W() }),
-  center: { x: 0, transition: PUSH_T },
+  center: (c: OverlayTransition) => ({ x: 0, transition: c.instant ? NO_T : PUSH_T }),
   // Forward to a sheet: stay put underneath it (the -1 keeps the exit running
   // as long as the sheet's entrance, so this page doesn't vanish early).
   exit: (c: OverlayTransition) => ({
     x: c.pop ? W() : c.toSheet ? -1 : -W() * UNDERLAP,
-    transition: PUSH_T,
+    transition: c.instant ? NO_T : PUSH_T,
   }),
 };
 
 const sheetVariants: Variants = {
   enter: () => ({ y: H() }),
-  center: { y: 0, transition: SHEET_T },
-  exit: () => ({ y: H(), transition: SHEET_T }),
+  center: (c: OverlayTransition) => ({ y: 0, transition: c.instant ? NO_T : SHEET_T }),
+  exit: (c: OverlayTransition) => ({ y: H(), transition: c.instant ? NO_T : SHEET_T }),
 };
 
 // Body scroll lock is refcounted across PageShell instances. During an
@@ -257,7 +259,10 @@ const PageShell: React.FC<PageShellProps> = ({
       <div className="page-shell__header">
         <button
           className="btn btn-secondary page-shell__back"
-          onClick={onClose}
+          onClick={() => {
+            markOwnBack();
+            onClose();
+          }}
           aria-label={prevTitle ? `Back to ${prevTitle}` : resolvedBackLabel}
         >
           {resolvedBackLabel}

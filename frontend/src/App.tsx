@@ -21,6 +21,7 @@ import EditGamePage from "./pages/EditGamePage";
 import { SessionProvider } from "./context/SessionContext";
 import { NavigationProvider } from "./context/NavigationContext";
 import { OverlayTransitionProvider, isSheetPath, type OverlayTransition } from "./context/OverlayTransitionContext";
+import { isSystemSwipeBack, markOwnBack } from "./context/edgeSwipe";
 import { ArtPreferenceProvider } from "./context/ArtPreferenceContext";
 import { useSwipeTabs } from "./hooks/useSwipeTabs";
 import { historyIndex, setHistoryTitle } from "./context/historyTitles";
@@ -108,6 +109,7 @@ function MainLayout() {
       const root = rootIdxRef.current;
       if (cur !== undefined && root !== undefined && root < cur) {
         if (tab !== activeTab) pendingTabRef.current = tab;
+        markOwnBack();
         navigate(root - cur);
       } else {
         // Opened straight into a detail page (no list behind it in history).
@@ -189,6 +191,7 @@ function AnimatedRoutes() {
       pop: navType !== "PUSH",
       fromSheet: isSheetPath(prevPathRef.current),
       toSheet: isSheetPath(location.pathname),
+      instant: navType === "POP" && isSystemSwipeBack(),
     }),
     // Recompute only when the location changes, so prevPathRef is still the
     // page being left.
