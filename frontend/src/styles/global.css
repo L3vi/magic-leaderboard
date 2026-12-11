@@ -39,13 +39,15 @@ html.modal-open {
    so the previous page can't peek through, and paint the body in the overlay's
    surface color so any exposed strip reads as part of the overlay. visibility
    (not display) keeps layout and window scroll intact for scroll restoration
-   on close. */
+   on close. Only under sheets (the forms, the only overlays with inputs):
+   browsing pages slide over the tab, which has to stay visible to slide back
+   to. */
 body.modal-open {
   background: var(--surface);
 }
 
-body.modal-open .header,
-body.modal-open .tab-content {
+body.modal-open.sheet-open .header,
+body.modal-open.sheet-open .tab-content {
   visibility: hidden;
 }
 
