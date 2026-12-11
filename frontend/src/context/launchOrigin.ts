@@ -9,7 +9,8 @@ export interface LaunchOrigin {
   border: string;
   boxShadow: string;
   color: string;
-  label: string;
+  /** The button itself, whose contents (+, or the resume pencil) get copied. */
+  source: HTMLElement;
   at: number;
 }
 
@@ -28,13 +29,41 @@ export const readLaunchOrigin = (el: HTMLElement): LaunchOrigin => {
     border: style.border,
     boxShadow: style.boxShadow,
     color: style.color,
-    label: el.textContent?.trim().charAt(0) ?? "",
+    source: el,
     at: performance.now(),
   };
 };
 
 export const setLaunchOrigin = (el: HTMLElement) => {
   origin = readLaunchOrigin(el);
+};
+
+/**
+ * A copy of the button's contents for the animation to carry: the button
+ * itself with its own surface and placement stripped, so its icon, label and
+ * badge keep their real styles.
+ */
+export const copyLauncherContents = (source: HTMLElement): HTMLElement => {
+  const copy = source.cloneNode(true) as HTMLElement;
+  copy.tabIndex = -1;
+  copy.inert = true;
+  copy.removeAttribute("aria-label");
+  Object.assign(copy.style, {
+    position: "absolute",
+    inset: "0",
+    width: "100%",
+    height: "100%",
+    margin: "0",
+    background: "transparent",
+    borderColor: "transparent",
+    boxShadow: "none",
+    backdropFilter: "none",
+    transform: "none",
+    transition: "none",
+    // The real buttons are hidden while this runs; the copy shares their classes.
+    visibility: "visible",
+  });
+  return copy;
 };
 
 /** The New Game button on screen now (phone or desktop layout), if any. */

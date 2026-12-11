@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { goBackOr } from "../context/historyTitles";
 import { useSession } from "../context/SessionContext";
 import { commanderDeckName, splitDeckName, decodeCommanderKey } from "../utils/commanderKey";
 import { useCommanderArt } from "../hooks/useCommanderArt";
@@ -93,7 +94,7 @@ export default function CommanderStatsPage() {
     };
   }, [games, players, deckName]);
 
-  const handleClose = () => navigate(-1);
+  const handleClose = () => goBackOr(navigate, "/stats");
 
   if (!deckName) {
     return (

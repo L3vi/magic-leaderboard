@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { goBackOr } from "../context/historyTitles";
 import { useSession } from "../context/SessionContext";
 import { getCachedCommanderColors } from "../utils/commanderColorCache";
 import { colorKey, comboLabel, COMBO_NAMES, TIER_LABELS } from "../utils/colorCombos";
@@ -123,7 +124,7 @@ export default function ComboStatsPage() {
     };
   }, [games, comboKey, tier, isTier]);
 
-  const handleClose = () => navigate(-1);
+  const handleClose = () => goBackOr(navigate, "/stats");
 
   // Invalid route params (bad tier number, or a multi-color key that isn't a
   // recognized combination).

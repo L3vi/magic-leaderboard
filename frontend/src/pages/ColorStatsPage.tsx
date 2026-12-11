@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { goBackOr } from "../context/historyTitles";
 import { useSession } from "../context/SessionContext";
 import { getCachedCommanderColors } from "../utils/commanderColorCache";
 import { encodeCommanderKey } from "../utils/commanderKey";
@@ -108,7 +109,7 @@ export default function ColorStatsPage() {
   }, [color, games]);
 
   const handleClose = () => {
-    navigate(-1);
+    goBackOr(navigate, "/stats");
   };
 
   const handleCommanderClick = (commanderName: string) => {

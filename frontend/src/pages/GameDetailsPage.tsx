@@ -1,5 +1,6 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { goBackOr } from "../context/historyTitles";
 import DetailsPageShell from "../components/DetailsPageShell/DetailsPageShell";
 import GameDetails from "../components/Games/GameDetails";
 import { useSession } from "../context/SessionContext";
@@ -8,10 +9,10 @@ import { encodeCommanderKey } from "../utils/commanderKey";
 const GameDetailsPage: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
   const navigate = useNavigate();
-  const { games: gamesData, players: playersData } = useSession();
+  const { games: gamesData, players: playersData, loading } = useSession();
 
   const handleClose = () => {
-    navigate(-1);
+    goBackOr(navigate, "/games");
   };
 
   const handleEdit = () => {
@@ -34,11 +35,14 @@ const GameDetailsPage: React.FC = () => {
   const getPlayerName = (id: string) => playersData.find(p => p.id === id)?.name || id;
 
   if (!game) {
+    // A shared link opens the app cold: the games aren't in yet, which isn't
+    // the same as the game not existing.
     return (
       <DetailsPageShell
         title="Game Details"
         onClose={handleClose}
-        error={`Game with ID "${gameId}" not found`}
+        loading={loading}
+        error={loading ? undefined : "This game isn't in the season you're viewing. It may have been deleted."}
       />
     );
   }
