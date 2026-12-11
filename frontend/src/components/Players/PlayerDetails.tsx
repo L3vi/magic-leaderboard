@@ -49,7 +49,7 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
       const cmd = p?.commander;
       // Create a sortable key for the deck (handles both single commanders and companion pairs)
       if (Array.isArray(cmd)) {
-        return cmd.sort().join("|");
+        return [...cmd].sort().join("|");
       }
       return cmd || "";
     })

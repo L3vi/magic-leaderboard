@@ -107,6 +107,27 @@ const Players: React.FC = () => {
     return hasResults && (sortKey === "score" || sortKey === "average" || sortKey === "weightedAverage") && sortOrder === "desc";
   }, [hasResults, sortKey, sortOrder]);
 
+  // Tied players share a medal: rank by distinct values as shown on screen, so
+  // two players both at 2.50 are both gold and the next one down is silver.
+  const ranks = useMemo(() => {
+    if (!showTopRankings) return undefined;
+    const shown = (p: typeof scoresData[0]): string | undefined => {
+      if (!p.gameCount) return undefined;
+      if (sortKey === "score") return String(p.score);
+      const v = sortKey === "average" ? p.average : p.weightedAverage;
+      return v === undefined ? undefined : v.toFixed(2);
+    };
+    const distinct: string[] = [];
+    const byName = new Map<string, number>();
+    for (const p of sortedPlayers) {
+      const v = shown(p);
+      if (v === undefined) continue;
+      if (distinct[distinct.length - 1] !== v) distinct.push(v);
+      byName.set(p.name, distinct.length);
+    }
+    return byName;
+  }, [showTopRankings, sortedPlayers, sortKey]);
+
   // Keyboard navigation for sortable headers
   const handleHeaderKeyDown = (
     e: React.KeyboardEvent<HTMLSpanElement>,
@@ -193,7 +214,7 @@ const Players: React.FC = () => {
         </div>
       ) : (
       <div className="leaderboard-list" role="rowgroup" ref={listRef}>
-        {sortedPlayers.map((playerScore, index) => (
+        {sortedPlayers.map((playerScore) => (
           <PlayerRow
             key={playerScore.name}
             player={{
@@ -203,7 +224,7 @@ const Players: React.FC = () => {
               weightedAverage: playerScore.weightedAverage,
               gamesPlayed: playerScore.gameCount,
             }}
-            rank={showTopRankings ? index + 1 : undefined}
+            rank={ranks?.get(playerScore.name)}
             onClick={() => handlePlayerClick(playerScore)}
           />
         ))}

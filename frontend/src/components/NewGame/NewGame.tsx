@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import {
   useFloating,
   useInteractions,
@@ -14,6 +15,11 @@ import {
 import FormActions from '../FormActions/FormActions';
 import { usePlayers } from "../../hooks/usePlayers";
 import { useGames, useAllGames } from "../../hooks/useApi";
+import { useSession } from "../../context/SessionContext";
+import { findOrCreatePlayer, addPlayersToSessionRoster } from "../../services/dataService";
+import { saveCommanderArtPreference } from "../../services/playerArtPreferences";
+import type { CardVariant } from "../../types";
+import { saveErrorMessage } from "./saveErrorMessage";
 import { useCommanderArt, useCommanderFullImage, useCommanderArtWithPreference, useCommanderFullImageWithPreference } from "../../hooks/useCommanderArt";
 import CardModal from "../CardModal/CardModal";
 import "./NewGame.css";
@@ -31,11 +37,25 @@ type CommanderAutocompleteProps = {
   playerId?: string;
   games: any[];
   defaultCommander?: string;
-  onCardClick?: (card: { name: string; imageUrl: string; playerId?: string }) => void;
+  onCardClick?: (card: { name: string; imageUrl: string }) => void;
   onPartnerSelect?: (partnerCommander: string) => void;
+  // Overrides the history-based suggestion shown while the box is empty.
+  placeholder?: string;
+  // Art picked for a player who isn't saved yet, shown in place of the default.
+  pendingArt?: PendingArt;
+  inputRef?: React.Ref<HTMLInputElement>;
 };
 
-const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, onChange, playerId, games: gamesData, defaultCommander, onCardClick, onPartnerSelect }) => {
+// Art picked in the New Game form for a player who doesn't exist until the
+// game is saved; written to their player doc on save, dropped on cancel.
+type PendingArt = { commander: string; variant: CardVariant };
+
+// Player ids for names typed into "+ Add new player…", before the player is
+// created on save. Never written to Firestore.
+const NEW_PLAYER_PREFIX = "__new__:";
+const isUnsavedPlayer = (id?: string) => !id || id === "__add__" || id.startsWith(NEW_PLAYER_PREFIX);
+
+const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, onChange, playerId, games: gamesData, defaultCommander, onCardClick, onPartnerSelect, placeholder, pendingArt, inputRef }) => {
   const [results, setResults] = useState<{ name: string; id: string; image?: string; partnerCommander?: string }[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -67,20 +87,23 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
   // huge payload for no useful signal.
   const SEARCH_DEBOUNCE_MS = 400;
   const MIN_QUERY_LENGTH = 2;
-  const prefPlayerId = playerId && playerId !== "__add__" && playerId !== "" ? playerId : undefined;
+  const prefPlayerId = isUnsavedPlayer(playerId) ? undefined : playerId;
   // The plain hooks fetch art the batch pre-fetch hasn't cached (a freshly
   // searched card); the preference hooks swap in the player's saved art.
   const artUrl = useCommanderArt(committedCommander);
   const plainFullImageUrl = useCommanderFullImage(committedCommander);
   const preferenceArtUrl = useCommanderArtWithPreference(committedCommander, prefPlayerId);
   const preferenceFullImageUrl = useCommanderFullImageWithPreference(committedCommander, prefPlayerId);
-  const fullImageUrl = preferenceFullImageUrl || plainFullImageUrl;
+  const fullImageUrl = pendingArt && pendingArt.commander === committedCommander
+    ? pendingArt.variant.full
+    : preferenceFullImageUrl || plainFullImageUrl;
   const plainDefaultArtUrl = useCommanderArt(defaultCommander || '');
   const plainDefaultFullImageUrl = useCommanderFullImage(defaultCommander || '');
   const preferenceDefaultArtUrl = useCommanderArtWithPreference(defaultCommander || '', prefPlayerId);
   const preferenceDefaultFullImageUrl = useCommanderFullImageWithPreference(defaultCommander || '', prefPlayerId);
-  const defaultArtUrl = preferenceDefaultArtUrl || plainDefaultArtUrl;
-  const defaultFullImageUrl = preferenceDefaultFullImageUrl || plainDefaultFullImageUrl;
+  const pendingFor = (name: string) => (pendingArt && name && pendingArt.commander === name ? pendingArt.variant : undefined);
+  const defaultArtUrl = pendingFor(defaultCommander || '')?.art || preferenceDefaultArtUrl || plainDefaultArtUrl;
+  const defaultFullImageUrl = pendingFor(defaultCommander || '')?.full || preferenceDefaultFullImageUrl || plainDefaultFullImageUrl;
 
   const historyThumb = (name: string) =>
     (prefPlayerId && peekCommanderArtPreference(prefPlayerId, name).pref?.artUrl) || getImageCache(name)?.art || undefined;
@@ -187,17 +210,18 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
   // otherwise fall back to the player's last-played default, or the placeholder.
   useEffect(() => {
     if (committedCommander && value === committedCommander) {
-      setSelectedImage(preferenceArtUrl || artUrl);
+      setSelectedImage(pendingFor(committedCommander)?.art || preferenceArtUrl || artUrl);
     } else if (!value && defaultCommander && defaultArtUrl) {
       setSelectedImage(defaultArtUrl);
     } else {
       setSelectedImage(null);
     }
-  }, [value, committedCommander, artUrl, preferenceArtUrl, defaultCommander, defaultArtUrl]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, committedCommander, artUrl, preferenceArtUrl, defaultCommander, defaultArtUrl, pendingArt]);
 
   // Load last played commander suggestions
   useEffect(() => {
-    if (playerId && playerId !== "__add__" && playerId !== "") {
+    if (!isUnsavedPlayer(playerId)) {
       const sortedGames = [...gamesData].sort((a: any, b: any) => new Date(b.dateCreated).getTime() - new Date(a.dateCreated).getTime());
       const commanders: { name: string; partnerCommander?: string }[] = [];
       let lastCommander: string | null = null;
@@ -383,6 +407,18 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
     }
   };
 
+  // The form's Return/Go key would otherwise submit the whole game with
+  // whatever half-typed name is in the box. Take the top match instead, if one
+  // is showing, and put the keyboard away.
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (value.trim() && showDropdown && !loading && results.length > 0) {
+      handleSelect(results[0].name, results[0].partnerCommander);
+    }
+    e.currentTarget.blur();
+  };
+
   return (
     <div className="commander-autocomplete">
       {/* Commander image preview — shimmers in instead of popping. */}
@@ -403,7 +439,7 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
               const commanderName = committedCommander || defaultCommander;
               const imageUrl = committedCommander ? fullImageUrl : defaultFullImageUrl;
               if (commanderName) {
-                onCardClick({ name: commanderName, imageUrl, playerId });
+                onCardClick({ name: commanderName, imageUrl });
               }
             }
           }}
@@ -411,16 +447,24 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
       </div>
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
         <input
-          ref={refs.setReference}
+          ref={(el) => {
+            refs.setReference(el);
+            if (typeof inputRef === 'function') inputRef(el);
+            else if (inputRef) (inputRef as React.MutableRefObject<HTMLInputElement | null>).current = el;
+          }}
           type="text"
           value={value}
           onChange={handleInputChange}
           onFocus={handleInputFocus}
           onBlur={handleInputBlur}
           onClick={handleInputClick}
+          enterKeyHint="done"
           // The suggested name comes from the parent (so a partner field shows
           // the partner, not the player's primary); fall back to history.
-          placeholder={hasStartedTyping ? "Find commander" : (defaultCommander || lastPlayedCommander || "Commander name")}
+          // Keep "name" out of the placeholder and field name: iOS reads it as
+          // a person's name and offers to AutoFill a contact.
+          placeholder={hasStartedTyping ? "Find commander" : (placeholder ?? (defaultCommander || lastPlayedCommander || "Search commanders"))}
+          name="commander-search"
           autoComplete="off"
           // Card names aren't dictionary words: iOS autocorrect turns "Atrax"
           // into "Attack" and leaves its bubble hanging over the form.
@@ -429,7 +473,8 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
           spellCheck={false}
           className="field-input"
           style={{ width: '100%' }}
-          {...getReferenceProps()}
+          // Merged through floating-ui so its own handlers can't drop ours.
+          {...getReferenceProps({ onKeyDown: handleKeyDown })}
         />
         {/* One floating menu for every state — loading skeleton, results, or
             "no results" — so it never blinks out or jumps between different
@@ -490,16 +535,20 @@ type NewGameProps = {
     notes: string;
     players: Array<{
       playerId: string;
-      commander: string;
+      commander: string | string[];
       placement: number;
     }>;
   };
 };
 
 interface PlayerField {
+  // Stable across removals, so a row's own input state stays with that row.
+  key: number;
   playerId: string;
   commander: string;
   partnerCommander: string;
+  // The partner box is open (tapped "+ Add Partner", or the deck has one).
+  partnerOpen: boolean;
   placement: number;
   addNew: boolean;
   newName: string;
@@ -507,11 +556,16 @@ interface PlayerField {
   // commander field is left untouched. A partner pair defaults as a pair.
   lastPlayedCommander?: string;
   lastPlayedPartner?: string;
+  // Art chosen for a player who isn't saved yet; saved with the game.
+  pendingArt?: PendingArt;
 }
+
+let nextFieldKey = 1;
 
 const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) => {
   const players = usePlayers();
   const { games: gamesData } = useGames();
+  const { activeSession, smartRefreshPlayers } = useSession();
   // Commander suggestions draw on a player's full history across every session,
   // not just the active one. Player rotation below still uses the current session.
   const { games: allGamesData } = useAllGames();
@@ -523,7 +577,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
   // { commander, partner }. Partner order is normalized alphabetically to
   // match how pairs are stored on submit.
   function getLastPlayedDeck(playerId: string): { commander: string; partner: string } {
-    if (!playerId) return { commander: '', partner: '' };
+    if (isUnsavedPlayer(playerId)) return { commander: '', partner: '' };
     const sortedGames = [...allGamesData].sort((a: any, b: any) => new Date(b.dateCreated).getTime() - new Date(a.dateCreated).getTime());
     for (const game of sortedGames) {
       const playerInGame = (game.players as any[]).find((p: any) => p.playerId === playerId);
@@ -570,47 +624,57 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
   }
 
   const [playerFields, setPlayerFields] = useState<PlayerField[]>([]);
+  const newNameRefs = useRef(new Map<number, HTMLInputElement | null>());
+  const partnerRefs = useRef(new Map<number, HTMLInputElement | null>());
 
-  // On mount, set default player fields to least recently played or use initialData
+  // Fill the form once: from the game being edited, or (for a new game) with
+  // the least recently played players as soon as the roster has loaded. Never
+  // again after that, or a background data refresh would wipe the player's edits.
+  const initializedRef = useRef(false);
   useEffect(() => {
+    if (initializedRef.current) return;
     if (initialData) {
-      // Initialize from provided data
+      initializedRef.current = true;
       setPlayerFields(
         initialData.players.map(p => {
-          // Handle both string and array commanders
-          const commanders = Array.isArray(p.commander) ? p.commander.sort() : [p.commander];
+          const commanders = Array.isArray(p.commander) ? [...p.commander].sort() : [p.commander];
           return {
+            key: nextFieldKey++,
             playerId: p.playerId,
             commander: commanders[0] || '',
             partnerCommander: commanders[1] || '',
+            partnerOpen: !!commanders[1],
             placement: p.placement,
             addNew: false,
             newName: ''
           };
         })
       );
-      setNotes(initialData.notes);
-    } else {
-      // Set default player fields to least recently played
-      const defaultPlayers = getLeastRecentlyPlayedPlayers();
-      setPlayerFields(
-        Array(DEFAULT_PLAYERS).fill(null).map((_, i) => {
-          const playerId = defaultPlayers[i] || '';
-          const deck = getLastPlayedDeck(playerId);
-          return {
-            playerId,
-            commander: '',
-            partnerCommander: '',
-            placement: i + 1,
-            addNew: false,
-            newName: '',
-            lastPlayedCommander: deck.commander,
-            lastPlayedPartner: deck.partner
-          };
-        })
-      );
+      setNotes(initialData.notes || '');
+      return;
     }
-    // eslint-disable-next-line
+    if (players.length === 0) return;
+    initializedRef.current = true;
+    const defaultPlayers = getLeastRecentlyPlayedPlayers();
+    setPlayerFields(
+      Array(DEFAULT_PLAYERS).fill(null).map((_, i) => {
+        const playerId = defaultPlayers[i] || '';
+        const deck = getLastPlayedDeck(playerId);
+        return {
+          key: nextFieldKey++,
+          playerId,
+          commander: '',
+          partnerCommander: '',
+          partnerOpen: false,
+          placement: i + 1,
+          addNew: false,
+          newName: '',
+          lastPlayedCommander: deck.commander,
+          lastPlayedPartner: deck.partner
+        };
+      })
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [players.length, initialData]);
 
   // The all-sessions game history loads asynchronously. Once it arrives,
@@ -620,7 +684,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
     if (initialData) return;
     setPlayerFields(fields =>
       fields.map(f => {
-        if (!f.playerId) return f;
+        if (isUnsavedPlayer(f.playerId)) return f;
         const deck = getLastPlayedDeck(f.playerId);
         return { ...f, lastPlayedCommander: deck.commander, lastPlayedPartner: deck.partner };
       })
@@ -629,16 +693,21 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
   }, [allGamesData]);
 
   const [notes, setNotes] = useState("");
-  const [selectedCard, setSelectedCard] = useState<{ name: string; imageUrl: string; playerId?: string } | null>(null);
+  const [selectedCard, setSelectedCard] = useState<{ name: string; imageUrl: string; fieldKey: number } | null>(null);
 
   const handlePlayerChange = (idx: number, playerId: string) => {
-    // "+ Add new player" isn't a real player id — handle it as a fresh entry.
+    // "+ Add new player…" isn't a real player: switch the row to a name box and
+    // focus it right away, inside the tap, so iOS raises the keyboard.
     if (playerId === "__add__") {
-      setPlayerFields(fields => fields.map((f, i) =>
-        i === idx
-          ? { ...f, playerId, addNew: true, newName: '', commander: '', partnerCommander: '', lastPlayedCommander: '', lastPlayedPartner: '' }
-          : f
-      ));
+      const key = playerFields[idx]?.key;
+      flushSync(() => {
+        setPlayerFields(fields => fields.map((f, i) =>
+          i === idx
+            ? { ...f, playerId: '', addNew: true, newName: '', commander: '', partnerCommander: '', partnerOpen: false, lastPlayedCommander: '', lastPlayedPartner: '', pendingArt: undefined }
+            : f
+        ));
+      });
+      if (key !== undefined) newNameRefs.current.get(key)?.focus();
       return;
     }
 
@@ -653,10 +722,12 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
           playerId: f.playerId,
           commander: f.commander,
           partnerCommander: f.partnerCommander,
+          partnerOpen: f.partnerOpen,
           addNew: f.addNew,
           newName: f.newName,
           lastPlayedCommander: f.lastPlayedCommander,
           lastPlayedPartner: f.lastPlayedPartner,
+          pendingArt: f.pendingArt,
         });
         const here = carry(fields[idx]);
         const there = carry(fields[otherIdx]);
@@ -671,7 +742,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
       const deck = getLastPlayedDeck(playerId);
       return fields.map((f, i) =>
         i === idx
-          ? { ...f, playerId, addNew: false, lastPlayedCommander: deck.commander, lastPlayedPartner: deck.partner, commander: '', partnerCommander: '' }
+          ? { ...f, playerId, addNew: false, newName: '', lastPlayedCommander: deck.commander, lastPlayedPartner: deck.partner, commander: '', partnerCommander: '', partnerOpen: false, pendingArt: undefined }
           : f
       );
     });
@@ -685,14 +756,26 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
 
   const handlePartnerCommanderChange = (idx: number, partnerCommander: string) => {
     setPlayerFields(fields => fields.map((f, i) =>
-      i === idx ? { ...f, partnerCommander } : f
+      i === idx ? { ...f, partnerCommander, partnerOpen: true } : f
     ));
   };
 
-  // Drop the suggested partner (the player is running the primary alone this time).
-  const handleDismissDefaultPartner = (idx: number) => {
+  // Open an empty partner box and put the cursor in it, inside the tap so iOS
+  // raises the keyboard.
+  const handleAddPartner = (idx: number) => {
+    const key = playerFields[idx]?.key;
+    flushSync(() => {
+      setPlayerFields(fields => fields.map((f, i) =>
+        i === idx ? { ...f, partnerOpen: true } : f
+      ));
+    });
+    if (key !== undefined) partnerRefs.current.get(key)?.focus();
+  };
+
+  // Close the partner box (the player is running the primary alone this time).
+  const handleRemovePartner = (idx: number) => {
     setPlayerFields(fields => fields.map((f, i) =>
-      i === idx ? { ...f, partnerCommander: '', lastPlayedPartner: '' } : f
+      i === idx ? { ...f, partnerCommander: '', partnerOpen: false, lastPlayedPartner: '' } : f
     ));
   };
 
@@ -704,16 +787,32 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
 
   const handleNewPlayerName = (idx: number, name: string) => {
     setPlayerFields(fields => fields.map((f, i) =>
-      i === idx ? { ...f, newName: name, playerId: name } : f
+      i === idx ? { ...f, newName: name, playerId: name.trim() ? NEW_PLAYER_PREFIX + name.trim() : '' } : f
+    ));
+  };
+
+  // A typed name that matches someone already in the season is that player.
+  const handleNewPlayerBlur = (idx: number) => {
+    const typed = playerFields[idx]?.newName.trim().toLowerCase();
+    if (!typed) return;
+    const existing = players.find(p => (p.name || '').trim().toLowerCase() === typed);
+    if (existing) handlePlayerChange(idx, existing.id);
+  };
+
+  const handleChooseExisting = (idx: number) => {
+    setPlayerFields(fields => fields.map((f, i) =>
+      i === idx ? { ...f, playerId: '', addNew: false, newName: '', pendingArt: undefined } : f
     ));
   };
 
   const addPlayerField = () => {
     if (playerFields.length < MAX_PLAYERS) {
-      setPlayerFields([...playerFields, { 
-        playerId: '', 
+      setPlayerFields([...playerFields, {
+        key: nextFieldKey++,
+        playerId: '',
         commander: '',
         partnerCommander: '',
+        partnerOpen: false,
         placement: playerFields.length + 1,
         addNew: false,
         newName: '',
@@ -722,7 +821,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
       }]);
     }
   };
-  
+
   const removePlayerField = (idx: number) => {
     if (playerFields.length > MIN_PLAYERS) {
       const newFields = playerFields.filter((_, i) => i !== idx);
@@ -731,13 +830,40 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Players typed in as new are created only now, when the game is saved, and
+  // added to this season's roster; cancelling the form leaves nothing behind.
+  // Their picked art is saved against the new player at the same time.
+  const resolveNewPlayers = async (fields: PlayerField[]): Promise<Map<number, string>> => {
+    const ids = new Map<number, string>();
+    for (const f of fields) {
+      if (!f.addNew || !f.newName.trim()) continue;
+      const player = await findOrCreatePlayer(f.newName);
+      ids.set(f.key, player.id);
+    }
+    if (ids.size === 0) return ids;
+    await addPlayersToSessionRoster(activeSession, [...ids.values()]);
+    for (const f of fields) {
+      const id = ids.get(f.key);
+      if (!id || !f.pendingArt) continue;
+      try {
+        await saveCommanderArtPreference(id, f.pendingArt.commander, f.pendingArt.variant);
+      } catch (err) {
+        // The art is a nicety; don't fail the game over it.
+        console.warn("Couldn't save the new player's art:", err);
+      }
+    }
+    smartRefreshPlayers().catch(() => {});
+    return ids;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+    if (isSubmitting) return;
+
     // Validate all players have required fields
     // If commander is empty but lastPlayedCommander exists, use that
     const validPlayers = playerFields.filter(f => {
-      const commander = f.commander || f.lastPlayedCommander;
+      const commander = f.commander.trim() || f.lastPlayedCommander;
       return f.playerId && commander;
     });
     if (validPlayers.length < MIN_PLAYERS) {
@@ -748,46 +874,53 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
     // Placements may be shared — two (or more) players can tie for the same
     // finish, so no uniqueness check here.
 
-    // Build game data matching the backend structure
-    const gameData = {
-      players: validPlayers.map(f => {
-        // Use commander if set, otherwise use lastPlayedCommander — and when the
-        // default is used, the default partner (if any) comes with it.
-        const usingDefault = !f.commander;
-        const primaryCommander = f.commander || f.lastPlayedCommander || '';
-        const partnerCommander = f.partnerCommander.trim() || (usingDefault ? f.lastPlayedPartner || '' : '');
-        // Use array for partners, string for single commander
-        if (partnerCommander) {
-          // Normalize partner order (sort alphabetically for consistency)
-          const partners = [primaryCommander, partnerCommander].sort();
+    setIsSubmitting(true);
+    try {
+      let newIds: Map<number, string>;
+      try {
+        newIds = await resolveNewPlayers(validPlayers);
+      } catch (err) {
+        console.error("Couldn't create new players:", err);
+        alert(saveErrorMessage(err, initialData ? 'Save Changes' : 'Create Game'));
+        return;
+      }
+
+      // Build game data matching the backend structure
+      const gameData = {
+        players: validPlayers.map(f => {
+          const playerId = newIds.get(f.key) || f.playerId;
+          // Use commander if set, otherwise use lastPlayedCommander — and when the
+          // default is used, the default partner (if any) comes with it.
+          const usingDefault = !f.commander.trim();
+          const primaryCommander = f.commander.trim() || f.lastPlayedCommander || '';
+          const partnerCommander = f.partnerCommander.trim() || (usingDefault ? f.lastPlayedPartner || '' : '');
+          // Use array for partners, string for single commander
+          if (partnerCommander) {
+            // Normalize partner order (sort alphabetically for consistency)
+            const partners = [primaryCommander, partnerCommander].sort();
+            return {
+              playerId,
+              commander: partners,
+              placement: f.placement
+            };
+          }
           return {
-            playerId: f.playerId,
-            commander: partners,
+            playerId,
+            commander: primaryCommander,
             placement: f.placement
           };
-        }
-        return {
-          playerId: f.playerId,
-          commander: primaryCommander,
-          placement: f.placement
-        };
-      }),
-      notes: notes.trim(),
-      dateCreated: initialData ? initialData.dateCreated : new Date().toISOString()
-    };
-    
-    // Sort players by placement (ascending - 1st place first)
-    gameData.players.sort((a, b) => a.placement - b.placement);
-    
-    setIsSubmitting(true);
-    Promise.resolve(onSubmit(gameData)).finally(() => {
-      setIsSubmitting(false);
-    });
-  };
+        }),
+        notes: notes.trim(),
+        dateCreated: initialData ? initialData.dateCreated : new Date().toISOString()
+      };
 
-  const getPlayerName = (playerId: string) => {
-    const player = players.find(p => p.id === playerId);
-    return player ? player.name : playerId;
+      // Sort players by placement (ascending - 1st place first)
+      gameData.players.sort((a, b) => a.placement - b.placement);
+
+      await onSubmit(gameData);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // The suggested partner shows (and submits) only while the suggested primary
@@ -796,6 +929,9 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
   const showDefaultPartner = (f: PlayerField) =>
     !f.commander && !f.partnerCommander && !!f.lastPlayedPartner;
 
+  const selectedField = selectedCard ? playerFields.find(f => f.key === selectedCard.fieldKey) : undefined;
+  const selectedFieldUnsaved = !!selectedField && isUnsavedPlayer(selectedField.playerId);
+
   return (
     <>
       <form className="new-game-form" onSubmit={handleSubmit}>
@@ -803,7 +939,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
         <h3 className="section-title">Players & Results</h3>
         <div className="players-list">
           {playerFields.map((field, idx) => (
-            <div key={idx} className="player-entry">
+            <div key={field.key} className="player-entry">
               <div className="player-entry-header">
                 <span className="player-number">Player {idx + 1}</span>
                 {playerFields.length > MIN_PLAYERS && (
@@ -817,7 +953,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
                   </button>
                 )}
               </div>
-              
+
               <div className="player-field-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 <div style={{ display: 'flex', gap: '0.875rem', alignItems: 'flex-end' }}>
                   <div style={{ flex: 1, position: 'relative' }}>
@@ -835,20 +971,38 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
                         />
                       ) : (
                         <input
+                          ref={(el) => { newNameRefs.current.set(field.key, el); }}
                           type="text"
                           value={field.newName}
                           onChange={e => handleNewPlayerName(idx, e.target.value)}
-                          placeholder="Enter new player name"
+                          onBlur={() => handleNewPlayerBlur(idx)}
+                          onKeyDown={e => {
+                            // Return finishes the name instead of submitting the game.
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          enterKeyHint="done"
+                          placeholder="New player's name"
+                          autoCapitalize="words"
+                          autoCorrect="off"
                           required
                           className="field-input"
-                          onBlur={() => {
-                            if (field.newName) handlePlayerChange(idx, field.newName);
-                          }}
                         />
                       )}
                     </label>
+                    {field.addNew && (
+                      <button
+                        type="button"
+                        className="choose-existing-btn"
+                        onClick={() => handleChooseExisting(idx)}
+                      >
+                        Pick an existing player
+                      </button>
+                    )}
                   </div>
-                  <div style={{ width: '100px', minWidth: '80px', position: 'relative' }}>
+                  <div style={{ width: '100px', minWidth: '80px', position: 'relative', alignSelf: 'flex-start' }}>
                     <label className="field-label" style={{ marginBottom: 0 }}>
                       Placement
                       <StaticDropdown
@@ -876,7 +1030,8 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
                     playerId={field.playerId}
                     games={allGamesData}
                     defaultCommander={field.lastPlayedCommander}
-                    onCardClick={setSelectedCard}
+                    pendingArt={field.pendingArt}
+                    onCardClick={(card) => setSelectedCard({ ...card, fieldKey: field.key })}
                     onPartnerSelect={(partner) => {
                       // Auto-fill partner commander when selecting a commander with partner history
                       if (!field.partnerCommander || field.partnerCommander.trim() === '') {
@@ -885,7 +1040,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
                     }}
                   />
                 </label>
-                {(field.partnerCommander || showDefaultPartner(field)) && (
+                {(field.partnerOpen || field.partnerCommander || showDefaultPartner(field)) && (
                   <label className="field-label" style={{ position: 'relative', marginTop: '0.5rem' }}>
                     Partner Commander
                     <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
@@ -895,12 +1050,16 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
                         playerId={field.playerId}
                         games={allGamesData}
                         defaultCommander={showDefaultPartner(field) ? field.lastPlayedPartner : undefined}
-                        onCardClick={setSelectedCard}
+                        placeholder={showDefaultPartner(field) ? field.lastPlayedPartner : "Search partner"}
+                        pendingArt={field.pendingArt}
+                        inputRef={(el) => { partnerRefs.current.set(field.key, el); }}
+                        onCardClick={(card) => setSelectedCard({ ...card, fieldKey: field.key })}
                       />
                       <button
                         type="button"
-                        onClick={() => handleDismissDefaultPartner(idx)}
+                        onClick={() => handleRemovePartner(idx)}
                         className="remove-player-btn"
+                        aria-label="Remove partner commander"
                         title="Remove partner commander"
                       >
                         ×
@@ -908,10 +1067,10 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
                     </div>
                   </label>
                 )}
-                {!field.partnerCommander && !showDefaultPartner(field) && (
+                {!field.partnerOpen && !field.partnerCommander && !showDefaultPartner(field) && (
                   <button
                     type="button"
-                    onClick={() => handlePartnerCommanderChange(idx, ' ')}
+                    onClick={() => handleAddPartner(idx)}
                     style={{
                       marginTop: '0.5rem',
                       padding: '0.5rem 0.75rem',
@@ -939,7 +1098,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
             </div>
           ))}
         </div>
-        
+
         {playerFields.length < MAX_PLAYERS && (
           <button type="button" className="add-player-btn" onClick={addPlayerField}>
             + Add Another Player
@@ -966,19 +1125,27 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
         isSubmitting={isSubmitting}
       />
     </form>
-    
+
     <CardModal
       isOpen={!!selectedCard}
       imageUrl={selectedCard?.imageUrl || ""}
       cardName={selectedCard?.name || ""}
-      playerId={selectedCard?.playerId}
+      // A player who isn't saved yet has nowhere to store art, so the pick is
+      // held in the form and saved with the game.
+      playerId={selectedField && !selectedFieldUnsaved ? selectedField.playerId : undefined}
+      onPick={selectedFieldUnsaved ? (variant) => {
+        const key = selectedCard!.fieldKey;
+        const commander = selectedCard!.name;
+        setPlayerFields(fields => fields.map(f =>
+          f.key === key ? { ...f, pendingArt: { commander, variant } } : f
+        ));
+      } : undefined}
+      pickedVariantId={
+        selectedFieldUnsaved && selectedField?.pendingArt?.commander === selectedCard?.name
+          ? selectedField?.pendingArt?.variant.id
+          : undefined
+      }
       onClose={() => setSelectedCard(null)}
-      onArtSelect={(variant) => {
-        // After selecting art, refresh the component to show updated preference
-        if (selectedCard) {
-          setSelectedCard({ ...selectedCard });
-        }
-      }}
     />
     </>
   );

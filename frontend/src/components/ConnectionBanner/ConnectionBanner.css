@@ -1,0 +1,31 @@
+.connection-banner {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100vw - 2rem), 480px);
+  box-sizing: border-box;
+  z-index: 10002;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--danger) 18%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
+  color: var(--foreground);
+  font-size: 0.9rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.connection-banner__retry {
+  flex-shrink: 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.5rem;
+  border: none;
+  background: var(--accent);
+  color: var(--background);
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -108,10 +108,10 @@ export const useAddGame = () => {
   const [error, setError] = useState<string | null>(null);
   const { activeSession, refreshGamesOnly } = useSession();
 
-  const addGame = async (gameData: any) => {
+  const addGame = async (gameData: any, gameId?: string) => {
     try {
       setLoading(true);
-      const result = await addGameToAPI(gameData, activeSession);
+      const result = await addGameToAPI(gameData, activeSession, gameId);
       // Refresh games to get latest data
       await refreshGamesOnly();
       setError(null);

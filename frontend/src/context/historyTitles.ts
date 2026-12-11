@@ -1,3 +1,6 @@
+import type { NavigateFunction } from "react-router-dom";
+import { markOwnBack } from "./edgeSwipe";
+
 // Page titles by history position, so a page can label Back with where it
 // goes ("‹ Anson") the way iOS does. React Router keeps the position in
 // history.state.idx. Kept in memory only: after a reload the earlier entries
@@ -15,3 +18,19 @@ export const setHistoryTitle = (idx: number | undefined, title: string) => {
 
 export const getHistoryTitle = (idx: number | undefined) =>
   idx === undefined ? undefined : titles.get(idx);
+
+/**
+ * Leave an overlay by going back `steps` entries when the app's own history
+ * has them, so a later Back doesn't reopen the page just closed. On a page
+ * opened straight from a link there is nothing to go back to, so replace it
+ * with `fallback` instead of leaving the app.
+ */
+export const goBackOr = (navigate: NavigateFunction, fallback: string, steps = 1) => {
+  const idx = historyIndex();
+  if (idx !== undefined && idx >= steps) {
+    markOwnBack();
+    navigate(-steps);
+  } else {
+    navigate(fallback, { replace: true });
+  }
+};

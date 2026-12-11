@@ -62,7 +62,7 @@ const Games: React.FC = () => {
       );
     }
     // Sort by dateCreated, newest first
-    return games.sort((a, b) => new Date(b.dateCreated).getTime() - new Date(a.dateCreated).getTime());
+    return [...games].sort((a, b) => new Date(b.dateCreated).getTime() - new Date(a.dateCreated).getTime());
   }, [allGames, filter, playersData]);
 
   const isLoading = gamesLoading || playersLoading;

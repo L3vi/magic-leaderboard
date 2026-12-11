@@ -328,3 +328,13 @@ select.field-input:focus, select.placement-select:focus {
     margin-bottom: 1.125rem;
   }
 }
+
+.choose-existing-btn {
+  margin-top: 0.35rem;
+  padding: 0.25rem 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+}

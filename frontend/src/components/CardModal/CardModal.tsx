@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import ReactDOM from "react-dom";
 import { motion } from "framer-motion";
-import { useCommanderVariants, CardVariant, clearCommanderCache } from "../../hooks/useCommanderArt";
+import { useCommanderVariants, CardVariant } from "../../hooks/useCommanderArt";
 import { useArtPreferenceRefresh } from "../../context/ArtPreferenceContext";
 import {
   getCommanderArtPreference,
@@ -17,6 +17,9 @@ interface CardModalProps {
   onClose: () => void;
   playerId?: string;
   onArtSelect?: (variant: CardVariant) => void;
+  // For a player who isn't saved yet: hand the picked art back instead of saving it.
+  onPick?: (variant: CardVariant) => void;
+  pickedVariantId?: string;
 }
 
 const CardModal: React.FC<CardModalProps> = ({ 
@@ -26,6 +29,8 @@ const CardModal: React.FC<CardModalProps> = ({
   onClose,
   playerId,
   onArtSelect,
+  onPick,
+  pickedVariantId,
 }) => {
   const [displayedImageUrl, setDisplayedImageUrl] = useState(imageUrl);
   const [isSaving, setIsSaving] = useState(false);
@@ -47,7 +52,8 @@ const CardModal: React.FC<CardModalProps> = ({
     }
   }, [playerId, cardName]);
 
-  const currentPreferenceId = currentPreference?.variantId;
+  const currentPreferenceId = onPick ? pickedVariantId : currentPreference?.variantId;
+  const canPickArt = variants.length > 0 && (!!playerId || !!onPick);
 
   React.useEffect(() => {
     setDisplayedImageUrl(imageUrl);
@@ -59,6 +65,11 @@ const CardModal: React.FC<CardModalProps> = ({
   };
 
   const handleSaveVariant = async (variant: CardVariant) => {
+    if (onPick) {
+      onPick(variant);
+      onClose();
+      return;
+    }
     if (!playerId) {
       console.warn("No playerId provided, cannot save art preference");
       return;
@@ -73,9 +84,6 @@ const CardModal: React.FC<CardModalProps> = ({
       await saveCommanderArtPreference(playerId, cardName, variant);
 
       console.log(`✅ Art preference saved successfully`);
-
-      // Clear cache to force re-fetch with new preference
-      clearCommanderCache(cardName);
 
       // Trigger refresh in all components using the preference hooks
       triggerRefresh();
@@ -128,7 +136,7 @@ const CardModal: React.FC<CardModalProps> = ({
 
   const modalContent = (
     <motion.div 
-      className={`card-modal-overlay${variants.length > 0 && playerId ? " has-actions" : ""}`}
+      className={`card-modal-overlay${canPickArt ? " has-actions" : ""}`}
       onClick={onClose}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -142,9 +150,9 @@ const CardModal: React.FC<CardModalProps> = ({
         tabIndex={-1} 
         aria-label="Close card"
         initial={{ opacity: 0 }}
-        animate={{ opacity: variants.length > 0 && playerId ? 0 : 1 }}
+        animate={{ opacity: canPickArt ? 0 : 1 }}
         transition={{ duration: 0.1 }}
-        style={{ pointerEvents: variants.length > 0 && playerId ? "none" : "auto" }}
+        style={{ pointerEvents: canPickArt ? "none" : "auto" }}
       >
         ✕
       </motion.div>
@@ -166,7 +174,7 @@ const CardModal: React.FC<CardModalProps> = ({
           transition={{ duration: 0.15, delay: 0.05 }}
           key={displayedImageUrl}
         />
-        {variants.length > 0 && playerId && (
+        {canPickArt && (
           <CommanderArtSelector
             variants={variants}
             currentVariantId={currentPreferenceId}

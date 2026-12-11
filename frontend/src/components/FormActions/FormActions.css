@@ -121,3 +121,13 @@
     font-size: 1rem;
   }
 }
+
+/* Wide screens show forms in a centered 720px sheet, so a viewport-wide bar
+   would put Save past the sheet's edge, under the dimmed page. */
+@media (min-width: 768px) {
+  .page-shell--sheet .form-actions-form {
+    width: auto;
+    margin-left: 0;
+    padding-right: 0;
+  }
+}

@@ -23,6 +23,7 @@ import { NavigationProvider } from "./context/NavigationContext";
 import { OverlayTransitionProvider, isSheetPath, type OverlayTransition } from "./context/OverlayTransitionContext";
 import { isSystemSwipeBack, markOwnBack } from "./context/edgeSwipe";
 import { ArtPreferenceProvider } from "./context/ArtPreferenceContext";
+import ConnectionBanner from "./components/ConnectionBanner/ConnectionBanner";
 import { useSwipeTabs } from "./hooks/useSwipeTabs";
 import { historyIndex, setHistoryTitle } from "./context/historyTitles";
 
@@ -254,6 +255,7 @@ function App() {
       style={{ width: '100%', height: '100%' }}
     >
       <SessionProvider>
+        <ConnectionBanner />
         <NavigationProvider>
           <ArtPreferenceProvider>
             <Router basename={process.env.NODE_ENV === 'production' ? "/magic-leaderboard" : "/"}>

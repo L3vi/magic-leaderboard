@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { goBackOr } from "../context/historyTitles";
 import { useSession } from "../context/SessionContext";
 import PageShell from "../components/PageShell/PageShell";
 import FormActions from "../components/FormActions/FormActions";
@@ -25,7 +26,7 @@ const NewSessionPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const close = () => navigate("/players");
+  const close = () => goBackOr(navigate, "/players");
 
   // Load the player pool + how many games each has played (for sorting).
   useEffect(() => {
@@ -96,7 +97,7 @@ const NewSessionPage: React.FC = () => {
       const session = await addSession(name, roster);
       await reloadSessions();
       setActiveSession(session.id);
-      navigate("/players");
+      close();
     } catch (e) {
       console.error("Failed to create session:", e);
       setError("Couldn't create the season. Please try again.");

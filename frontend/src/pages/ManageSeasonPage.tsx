@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { goBackOr } from "../context/historyTitles";
 import { useSession } from "../context/SessionContext";
 import PageShell from "../components/PageShell/PageShell";
 import FormActions from "../components/FormActions/FormActions";
@@ -18,7 +19,7 @@ import "./ManageSeasonPage.css";
 const ManageSeasonPage: React.FC = () => {
   const navigate = useNavigate();
   const { sessions, activeSession, setActiveSession, reloadSessions } = useSession();
-  const close = () => navigate("/players");
+  const close = () => goBackOr(navigate, "/players");
 
   const current = sessions.find((s) => s.id === activeSession);
   const gameCount = current?.gameCount ?? 0;
@@ -94,7 +95,7 @@ const ManageSeasonPage: React.FC = () => {
       const roster = [...selected, ...created.map((p) => p.id)];
       await updateSession(current.id, { name: name.trim(), players: roster });
       await reloadSessions();
-      navigate("/players");
+      close();
     } catch (e) {
       console.error(e);
       setError("Couldn't save changes.");
@@ -113,7 +114,7 @@ const ManageSeasonPage: React.FC = () => {
       const next = pickNextActive(current.id);
       await reloadSessions();
       if (next) setActiveSession(next);
-      navigate("/players");
+      close();
     } catch (e) {
       console.error(e);
       setError("Couldn't archive.");
@@ -129,7 +130,7 @@ const ManageSeasonPage: React.FC = () => {
       const next = pickNextActive(current.id);
       await reloadSessions();
       if (next) setActiveSession(next);
-      navigate("/players");
+      close();
     } catch (e: any) {
       console.error(e);
       setError(e?.message || "Couldn't delete.");

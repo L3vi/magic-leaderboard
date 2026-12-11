@@ -15,7 +15,8 @@ const GameDetailsPage: React.FC = () => {
   };
 
   const handleEdit = () => {
-    navigate(`/edit-game/${gameId}`);
+    // Lets Edit Game know this page sits underneath it, so Delete can skip past it.
+    navigate(`/edit-game/${gameId}`, { state: { fromDetails: true } });
   };
 
   const handlePlayerClick = (playerName: string) => {

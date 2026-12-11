@@ -65,6 +65,11 @@ export function invalidatePlayerArtPreferences(playerId: string): void {
   preferencesCache.delete(playerId);
 }
 
+/** Drop every cached map, so art another phone picked shows up on the next read. */
+export function invalidateAllPlayerArtPreferences(): void {
+  preferencesCache.clear();
+}
+
 /**
  * Get all saved art preferences for a player from Firebase.
  * Memoized per playerId (see preferencesCache) so the player page's many

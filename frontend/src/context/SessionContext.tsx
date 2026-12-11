@@ -39,6 +39,9 @@ interface SessionContextType {
   // Non-blocking - doesn't set loading state, updates data in background
   smartRefreshGames: () => Promise<boolean>; // Returns true if data changed
   smartRefreshPlayers: () => Promise<boolean>; // Returns true if data changed
+  // Nothing has loaded and it doesn't look like it will: offline, or Firestore
+  // unreachable. The app shows a banner instead of shimmering forever.
+  connectionProblem: boolean;
 }
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
@@ -75,6 +78,23 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [connectionProblem, setConnectionProblem] = useState(false);
+
+  // Firestore reads can hang rather than fail when offline, so a load still
+  // running after 10s counts as a connection problem too.
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setConnectionProblem(true), 10000);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  // Nothing is on screen yet, so a reload is the simplest full retry.
+  useEffect(() => {
+    if (!connectionProblem) return;
+    const retry = () => window.location.reload();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [connectionProblem]);
 
   // The polling interval below only re-binds when the session changes, so it
   // would otherwise close over the games/players from that first render. Keep
@@ -92,7 +112,12 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const loadSessions = async () => {
       try {
         const list = await fetchSessions();
-        if (cancelled || list.length === 0) return;
+        if (cancelled) return;
+        // fetchSessions returns [] on error, and there is always at least one season.
+        if (list.length === 0) {
+          setConnectionProblem(true);
+          return;
+        }
         setSessions(list);
         // Restore the user's last explicitly-chosen season if it still exists;
         // otherwise default to the latest non-archived one (list is newest-first).
@@ -144,10 +169,12 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (cancelled) return;
         setPlayers(sessionPlayersData);
         setGames(gamesData);
+        setConnectionProblem(false);
       } catch (err) {
         if (cancelled) return;
         const message = err instanceof Error ? err.message : 'Failed to load data';
         setError(message);
+        setConnectionProblem(true);
         console.error('Error loading data:', err);
       } finally {
         if (!cancelled) setLoading(false);
@@ -308,6 +335,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         refreshGamesOnly,
         smartRefreshGames,
         smartRefreshPlayers,
+        connectionProblem,
       }}
     >
       {children}

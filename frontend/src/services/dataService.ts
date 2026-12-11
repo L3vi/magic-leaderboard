@@ -21,7 +21,32 @@ import {
   getDocs,
   getDoc,
   getCountFromServer,
+  arrayUnion,
 } from "firebase/firestore";
+
+// Firestore holds a write until the server acknowledges it, which never happens
+// with no signal. Give up waiting after this long so the form can recover.
+export const SAVE_TIMEOUT_MS = 15000;
+
+export class SaveTimeoutError extends Error {
+  constructor() {
+    super("Couldn't reach the server.");
+    this.name = "SaveTimeoutError";
+  }
+}
+
+export function withSaveTimeout<T>(promise: Promise<T>, ms = SAVE_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new SaveTimeoutError()), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** A new game document id, made locally so a retried save rewrites the same game. */
+export function newGameId(): string {
+  return doc(collection(db, "sessions", "_", "games")).id;
+}
 
 /**
  * Simple fetch with basic error handling (kept for backwards compatibility)
@@ -160,6 +185,36 @@ export async function addPlayer(name: string): Promise<Player> {
   await setDoc(doc(db, "players", id), player);
   clearCache(getCacheKey("players"));
   return player;
+}
+
+/**
+ * The player with this name (any case, ignoring outer spaces), creating one if
+ * nobody has it yet. Keeps a name typed into New Game from minting a second
+ * identity for someone who already exists, e.g. a player from an older season.
+ */
+export async function findOrCreatePlayer(name: string): Promise<Player> {
+  const wanted = name.trim().toLowerCase();
+  const all = await withSaveTimeout(refetchPlayers());
+  const existing = all.find((p) => (p.name || "").trim().toLowerCase() === wanted);
+  if (existing) return existing;
+  return withSaveTimeout(addPlayer(name));
+}
+
+/**
+ * Put players on a season's roster. A season with no roster already shows
+ * everyone, and adding to it would hide all the other players, so it's left alone.
+ */
+export async function addPlayersToSessionRoster(session: string, playerIds: string[]): Promise<void> {
+  if (playerIds.length === 0) return;
+  await authReady;
+  // Read directly rather than via fetchSessionMetadata, which swallows errors:
+  // a failed read must not be mistaken for "no roster" and skip the add.
+  const snap = await withSaveTimeout(getDoc(doc(db, "sessions", session)));
+  const roster: string[] = (snap.data()?.players as string[] | undefined) || [];
+  if (roster.length === 0) return;
+  const missing = playerIds.filter((id) => !roster.includes(id));
+  if (missing.length === 0) return;
+  await withSaveTimeout(updateDoc(doc(db, "sessions", session), { players: arrayUnion(...missing) }));
 }
 
 /**
@@ -466,31 +521,30 @@ export async function refetchGames(session: string): Promise<Game[]> {
 }
 
 /**
- * Add a new game to Firebase
+ * Add a new game to Firebase. Pass `gameId` to write to a known id, so a save
+ * that is retried after a timeout overwrites the same game instead of adding a
+ * second one.
  */
 export async function addGame(
   gameData: any,
-  session: string
+  session: string,
+  gameId?: string
 ): Promise<Game> {
-  try {
-    await authReady;
-    const gamesCollection = collection(db, "sessions", session, "games");
-    const docRef = await addDoc(gamesCollection, {
-      ...gameData,
-      dateCreated: gameData.dateCreated || new Date().toISOString(),
-    });
-
-    // Refetch games to update cache
-    await refetchGames(session);
-
-    return {
-      id: docRef.id,
-      ...gameData,
-    };
-  } catch (error) {
-    console.error("Error adding game:", error);
-    throw error;
+  await authReady;
+  const gamesCollection = collection(db, "sessions", session, "games");
+  const data = {
+    ...gameData,
+    dateCreated: gameData.dateCreated || new Date().toISOString(),
+  };
+  let id = gameId;
+  if (id) {
+    await withSaveTimeout(setDoc(doc(gamesCollection, id), data));
+  } else {
+    id = (await withSaveTimeout(addDoc(gamesCollection, data))).id;
   }
+  // The game is saved; a failed cache refresh must not report the save as failed.
+  await refetchGames(session).catch((err) => console.warn("Refresh after save failed:", err));
+  return { id, ...gameData };
 }
 
 /**
@@ -501,22 +555,11 @@ export async function updateGame(
   gameData: any,
   session: string
 ): Promise<Game> {
-  try {
-    await authReady;
-    const gameDocRef = doc(db, "sessions", session, "games", gameId);
-    await updateDoc(gameDocRef, gameData);
-
-    // Refetch games to update cache
-    await refetchGames(session);
-
-    return {
-      id: gameId,
-      ...gameData,
-    };
-  } catch (error) {
-    console.error("Error updating game:", error);
-    throw error;
-  }
+  await authReady;
+  const gameDocRef = doc(db, "sessions", session, "games", gameId);
+  await withSaveTimeout(updateDoc(gameDocRef, gameData));
+  await refetchGames(session).catch((err) => console.warn("Refresh after save failed:", err));
+  return { id: gameId, ...gameData };
 }
 
 /**
@@ -526,17 +569,10 @@ export async function deleteGame(
   gameId: string,
   session: string
 ): Promise<void> {
-  try {
-    await authReady;
-    const gameDocRef = doc(db, "sessions", session, "games", gameId);
-    await deleteDoc(gameDocRef);
-
-    // Refetch games to update cache
-    await refetchGames(session);
-  } catch (error) {
-    console.error("Error deleting game:", error);
-    throw error;
-  }
+  await authReady;
+  const gameDocRef = doc(db, "sessions", session, "games", gameId);
+  await withSaveTimeout(deleteDoc(gameDocRef));
+  await refetchGames(session).catch((err) => console.warn("Refresh after delete failed:", err));
 }
 
 /**
