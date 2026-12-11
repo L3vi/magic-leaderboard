@@ -295,18 +295,14 @@
   }
 
   /* Minimize on scroll (useCollapseOnScroll): every size below is
-     interpolated by --nav-p, which follows the scroll while the page moves
-     and eases to 0 or 1 when it stops. Minimized, the tab group and the +
+     interpolated by --nav-p, which the hook flips between 0 and 1 and this
+     transition animates. Minimized, the tab group and the +
      button are both 44px tall with 22px corners, so their curves match. */
   .nav-bar {
     --nav-ease: cubic-bezier(0.32, 0.72, 0, 1);
     --nav-dur: 0.4s;
     align-items: flex-end;
     transition: --nav-p var(--nav-dur) var(--nav-ease);
-  }
-
-  .nav-bar[data-nav-tracking] {
-    transition: none;
   }
 
   .nav-tab-group {
