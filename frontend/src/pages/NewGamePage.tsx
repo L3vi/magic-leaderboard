@@ -29,7 +29,7 @@ const NewGamePage: React.FC = () => {
   };
 
   return (
-    <PageShell presentation="sheet" title="New Game" onClose={handleClose}>
+    <PageShell presentation="sheet" growFromLauncher title="New Game" onClose={handleClose}>
       <NewGame onSubmit={handleSubmit} onCancel={handleClose} />
     </PageShell>
   );

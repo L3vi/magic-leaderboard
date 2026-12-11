@@ -172,9 +172,10 @@
   transition: all 0.18s;
 }
 
-/* Hide New Game button when modal is open */
+/* Hide New Game button when modal is open. visibility, not display: the
+   New Game sheet shrinks back into it on close, so it has to keep its spot. */
 .modal-open .nav-fab-desktop {
-  display: none;
+  visibility: hidden;
 }
 
 @media (hover: hover) and (pointer: fine) {

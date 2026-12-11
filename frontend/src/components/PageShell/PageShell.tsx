@@ -1,11 +1,18 @@
 import React, { ReactNode } from "react";
-import { motion, useMotionValue, useTransform, type Variants, type Transition } from "framer-motion";
+import { motion, usePresence, useMotionValue, useTransform, type Variants, type Transition } from "framer-motion";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useScrollRestoration } from "../../hooks/useScrollRestoration";
 import { useSwipeDownToClose } from "../../hooks/useSwipeDownToClose";
 import { useOverlayTransition, type OverlayTransition } from "../../context/OverlayTransitionContext";
 import { historyIndex, getHistoryTitle, setHistoryTitle } from "../../context/historyTitles";
 import { markOwnBack } from "../../context/edgeSwipe";
+import {
+  peekLaunchOrigin,
+  clearLaunchOrigin,
+  findLauncher,
+  readLaunchOrigin,
+  type LaunchOrigin,
+} from "../../context/launchOrigin";
 import "./PageShell.css";
 
 interface PageShellProps {
@@ -43,6 +50,12 @@ interface PageShellProps {
    * For self-contained tasks (create / edit forms).
    */
   presentation?: "push" | "sheet";
+  /**
+   * Sheet only: open by growing out of the button that launched it (when it
+   * was a tap) instead of sliding up, with that button turning into the
+   * form's submit button.
+   */
+  growFromLauncher?: boolean;
   loading?: boolean;
   error?: string;
   /** Optional: not rendered while `loading` or `error` is shown. */
@@ -83,6 +96,33 @@ const sheetVariants: Variants = {
   center: (c: OverlayTransition) => ({ y: 0, transition: c.instant ? NO_T : SHEET_T }),
   exit: (c: OverlayTransition) => ({ y: H(), transition: c.instant ? NO_T : SHEET_T }),
 };
+
+// Opened from a button: the sheet stays in place and grows out of the button
+// (see the expand effect) instead of rising from the bottom.
+// Their exit is the shrink back into the button (see the close effect); iOS's
+// own back swipe has already animated the page away.
+const shrinkExit = (c: OverlayTransition) => (c.instant ? { opacity: 0, transition: NO_T } : {});
+const expandVariants: Variants = {
+  enter: { y: 0 },
+  center: { y: 0 },
+  exit: shrinkExit,
+};
+// Opened without a tap to grow from (a link, a reload): just appear.
+const appearVariants: Variants = {
+  enter: { y: 0, opacity: 0 },
+  center: { opacity: 1, transition: { duration: 0.15 } },
+  exit: shrinkExit,
+};
+const box = (x: DOMRect) => ({
+  top: `${x.top}px`,
+  left: `${x.left}px`,
+  width: `${x.width}px`,
+  height: `${x.height}px`,
+});
+const GROW_MS = 380;
+const REVEAL_MS = 160;
+const GROW_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+const SHEET_RADIUS = 14;
 
 // Body scroll lock is refcounted across PageShell instances. During an
 // overlay→overlay navigation, framer-motion's AnimatePresence keeps the
@@ -145,6 +185,7 @@ const PageShell: React.FC<PageShellProps> = ({
   backdropImage,
   backdropTint,
   presentation = "push",
+  growFromLauncher = false,
   loading = false,
   error,
   children,
@@ -164,6 +205,222 @@ const PageShell: React.FC<PageShellProps> = ({
   const resolvedBackLabel =
     backLabel ?? (prevTitle && prevTitle.length <= 9 ? `‹ ${prevTitle}` : prevTitle ? "‹ Back" : "← Back");
   const shellRef = React.useRef<HTMLDivElement>(null);
+  const scrimRef = React.useRef<HTMLDivElement>(null);
+  const [reducedMotion] = React.useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+  const growing = growFromLauncher && !reducedMotion;
+  const [origin] = React.useState<LaunchOrigin | null>(() =>
+    growing && !transition.pop ? peekLaunchOrigin() : null
+  );
+  // The button the ghost/chip copy while one of the animations runs.
+  const [fx, setFx] = React.useState<LaunchOrigin | null>(origin);
+  const [isPresent, safeToRemove] = usePresence();
+  const closing = !isPresent;
+  const closingRef = React.useRef(false);
+  closingRef.current = closing;
+  // An open cut short by a close mustn't clear the copy the close is using.
+  const endOpen = () => {
+    if (!closingRef.current) setFx(null);
+  };
+
+  // Grow from the launch button: a solid copy of the button grows from its
+  // spot to the sheet's size with the sheet hidden beneath it, then fades away
+  // to reveal the form. Runs before paint so the sheet never flashes.
+  const ghostRef = React.useRef<HTMLDivElement>(null);
+  const chipRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    clearLaunchOrigin();
+    const el = shellRef.current;
+    const ghost = ghostRef.current;
+    if (!origin || !el || !ghost) return;
+    const s = el.getBoundingClientRect();
+    const b = origin.rect;
+    const r = Math.min(origin.radius, b.width / 2, b.height / 2);
+    // The real button hides; global.css also keeps the page behind visible
+    // (it's normally hidden under sheets) until the reveal.
+    document.body.classList.add("sheet-expanding");
+    const grow = ghost.animate(
+      [
+        { ...box(b), borderRadius: `${r}px ${r}px ${r}px ${r}px` },
+        { ...box(s), borderRadius: `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px` },
+      ],
+      { duration: GROW_MS, easing: GROW_EASE, fill: "forwards" }
+    );
+    const hideSheet = el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: GROW_MS });
+    const scrim = scrimRef.current;
+    const dim = scrim?.animate([{ opacity: 0 }, { opacity: getComputedStyle(scrim).opacity }], {
+      duration: GROW_MS,
+      easing: GROW_EASE,
+    });
+    const reveal = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: REVEAL_MS,
+      delay: GROW_MS,
+      easing: "ease-out",
+      fill: "both",
+    });
+    const all: (Animation | undefined)[] = [grow, hideSheet, dim, reveal];
+
+    // The launch button itself stays put while the sheet grows out of it, then
+    // turns into the form's submit button: reshapes onto it while "+" gives
+    // way to its label. The real submit button hides until the copy lands.
+    const chip = chipRef.current;
+    const submit = el.querySelector<HTMLElement>(".form-actions .btn-primary");
+    let raf = 0;
+    let finish = endOpen;
+    if (chip && submit) {
+      const ts = getComputedStyle(submit);
+      const [plus, text] = Array.from(chip.children) as HTMLElement[];
+      text.textContent = submit.textContent;
+      text.style.fontSize = ts.fontSize;
+      text.style.fontWeight = ts.fontWeight;
+      submit.style.visibility = "hidden";
+      // Reshapes alongside the wipe; its surface returns as the wipe fades.
+      const morph = { duration: GROW_MS, fill: "both" as const };
+      // While the sheet grows the "+" is just a mark on it (the wipe is the
+      // button); the button's own surface comes back as it becomes the pill.
+      all.push(
+        chip.animate(
+          [
+            { backgroundColor: "transparent", borderColor: "transparent", boxShadow: "none" },
+            { backgroundColor: ts.backgroundColor, borderColor: ts.borderTopColor, boxShadow: ts.boxShadow },
+          ],
+          { duration: REVEAL_MS, delay: GROW_MS, easing: "ease-out", fill: "both" }
+        ),
+        plus.animate([{ opacity: 1 }, { opacity: 0 }], { ...morph, duration: GROW_MS * 0.4 }),
+        text.animate([{ opacity: 0 }, { opacity: 1 }], {
+          ...morph,
+          duration: GROW_MS * 0.6,
+          delay: GROW_MS * 0.4,
+        })
+      );
+      // Tracked per frame rather than measured once: the submit button can
+      // still move while the form fills in (e.g. a restored draft).
+      const ease = (x: number) => 1 - Math.pow(1 - x, 3);
+      const lerp = (a: number, z: number, k: number) => a + (z - a) * k;
+      let t0 = 0;
+      const step = (now: number) => {
+        t0 ||= now;
+        const k = ease(Math.min(1, (now - t0) / GROW_MS));
+        const t = submit.getBoundingClientRect();
+        const tr = Math.min(parseFloat(ts.borderTopLeftRadius) || 0, t.height / 2);
+        chip.style.top = `${lerp(b.top, t.top, k)}px`;
+        chip.style.left = `${lerp(b.left, t.left, k)}px`;
+        chip.style.width = `${lerp(b.width, t.width, k)}px`;
+        chip.style.height = `${lerp(b.height, t.height, k)}px`;
+        chip.style.borderRadius = `${lerp(r, tr, k)}px`;
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+      finish = () => {
+        cancelAnimationFrame(raf);
+        submit.style.visibility = "";
+        endOpen();
+      };
+    }
+    reveal.onfinish = () => finish();
+    hideSheet.onfinish = () => document.body.classList.remove("sheet-expanding");
+    return () => {
+      document.body.classList.remove("sheet-expanding");
+      if (submit) submit.style.visibility = "";
+      hideSheet.onfinish = reveal.onfinish = null;
+      cancelAnimationFrame(raf);
+      all.forEach((a) => a?.cancel());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Closing (any way: Cancel, Back, a pull down, after saving): the open
+  // animation in reverse. The form fades to the button's purple, then shrinks
+  // back into the button while "Create Game" turns back into "+".
+  React.useLayoutEffect(() => {
+    if (!closing) return;
+    const launcher = growing && !transition.instant ? findLauncher() : null;
+    if (launcher) {
+      // Set now, not with the animation a render later, so the page's colors
+      // (global.css) never see a sheet that's closing as a plain overlay.
+      document.body.classList.add("sheet-expanding");
+      setFx(readLaunchOrigin(launcher));
+    } else safeToRemove?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closing]);
+
+  React.useLayoutEffect(() => {
+    const el = shellRef.current;
+    const ghost = ghostRef.current;
+    if (!closing || !fx || !el || !ghost) return;
+    const s = el.getBoundingClientRect();
+    const b = fx.rect;
+    const r = Math.min(fx.radius, b.width / 2, b.height / 2);
+    document.body.classList.add("sheet-expanding");
+    const all: (Animation | undefined)[] = [
+      ghost.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REVEAL_MS, easing: "ease-in", fill: "both" }),
+      el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: GROW_MS, delay: REVEAL_MS, fill: "forwards" }),
+    ];
+    const shrink = ghost.animate(
+      [
+        { ...box(s), borderRadius: `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px` },
+        { ...box(b), borderRadius: `${r}px ${r}px ${r}px ${r}px` },
+      ],
+      { duration: GROW_MS, delay: REVEAL_MS, easing: GROW_EASE, fill: "both" }
+    );
+    all.push(shrink);
+    const scrim = scrimRef.current;
+    if (scrim) {
+      all.push(
+        scrim.animate([{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], {
+          duration: GROW_MS,
+          delay: REVEAL_MS,
+          easing: GROW_EASE,
+          fill: "forwards",
+        })
+      );
+    }
+    const chip = chipRef.current;
+    const submit = el.querySelector<HTMLElement>(".form-actions .btn-primary");
+    if (chip && submit) {
+      const t = submit.getBoundingClientRect();
+      const ts = getComputedStyle(submit);
+      const tr = Math.min(parseFloat(ts.borderTopLeftRadius) || 0, t.height / 2);
+      const [plus, text] = Array.from(chip.children) as HTMLElement[];
+      text.textContent = submit.textContent;
+      text.style.fontSize = ts.fontSize;
+      text.style.fontWeight = ts.fontWeight;
+      submit.style.visibility = "hidden";
+      const morph = { duration: GROW_MS, delay: REVEAL_MS, fill: "both" as const };
+      all.push(
+        chip.animate(
+          [
+            { backgroundColor: ts.backgroundColor, borderColor: ts.borderTopColor, boxShadow: ts.boxShadow },
+            { backgroundColor: "transparent", borderColor: "transparent", boxShadow: "none" },
+          ],
+          { duration: REVEAL_MS, easing: "ease-in", fill: "both" }
+        ),
+        chip.animate(
+          [
+            { ...box(t), borderRadius: `${tr}px` },
+            { ...box(b), borderRadius: `${r}px` },
+          ],
+          { ...morph, easing: GROW_EASE }
+        ),
+        text.animate([{ opacity: 1 }, { opacity: 0 }], { ...morph, duration: GROW_MS * 0.6 }),
+        plus.animate([{ opacity: 0 }, { opacity: 1 }], {
+          ...morph,
+          duration: GROW_MS * 0.4,
+          delay: REVEAL_MS + GROW_MS * 0.6,
+        })
+      );
+    }
+    // The flag stays until unmount (the cleanup below): clearing it a frame
+    // early lets the page's overlay colors flash in.
+    shrink.onfinish = () => safeToRemove?.();
+    return () => {
+      shrink.onfinish = null;
+      document.body.classList.remove("sheet-expanding");
+      all.forEach((a) => a?.cancel());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closing, fx]);
 
   // Restore the scroll position when this page is revisited via Back. Overlay
   // pages remount on every navigation, so without this they always reset to
@@ -183,11 +440,12 @@ const PageShell: React.FC<PageShellProps> = ({
   // Push pages have no swipe of ours: iOS's own edge swipe goes Back, in Safari
   // and the home-screen app, and running both slid the page out twice.
   const offset = useMotionValue(0);
-  useSwipeDownToClose(shellRef, offset, onClose, isSheet, ".page-shell__header");
+  useSwipeDownToClose(shellRef, offset, onClose, isSheet, ".page-shell__header", !growing);
   // Dim what's underneath, fading out as the page is dragged away.
   const scrimOpacity = useTransform(offset, (v) => {
     const span = isSheet ? H() : W();
-    const max = isSheet ? 0.5 : 0.2;
+    // The scrim's own color is 50% black (see PageShell.css).
+    const max = isSheet ? 1 : 0.4;
     return max * Math.min(1, Math.max(0, 1 - v / span));
   });
 
@@ -205,11 +463,13 @@ const PageShell: React.FC<PageShellProps> = ({
       el.style.top = shrunk ? `${vv.offsetTop}px` : "";
       el.style.height = shrunk ? `${vv.height}px` : "";
       el.style.bottom = shrunk ? "auto" : "";
+      document.body.classList.toggle("keyboard-open", shrunk);
     };
     sync();
     vv.addEventListener("resize", sync);
     vv.addEventListener("scroll", sync);
     return () => {
+      document.body.classList.remove("keyboard-open");
       vv.removeEventListener("resize", sync);
       vv.removeEventListener("scroll", sync);
     };
@@ -233,11 +493,47 @@ const PageShell: React.FC<PageShellProps> = ({
       animate="center"
       exit="exit"
     >
-      <motion.div className="page-layer__scrim" style={{ opacity: scrimOpacity }} aria-hidden="true" />
+      <motion.div ref={scrimRef} className="page-layer__scrim" style={{ opacity: scrimOpacity }} aria-hidden="true" />
+      {fx && (
+        <div
+          ref={ghostRef}
+          className="page-layer__launch-ghost"
+          style={{
+            // The button is translucent over the page; flatten it onto the page
+            // color so the wipe matches what was on screen.
+            background: `linear-gradient(${fx.background}, ${fx.background}), var(--background)`,
+            border: fx.border,
+            boxShadow: fx.boxShadow,
+            color: fx.color,
+          }}
+          aria-hidden="true"
+        />
+      )}
+      {fx && (
+        <div
+          ref={chipRef}
+          className="page-layer__launch-chip"
+          style={{
+            border: fx.border,
+            color: fx.color,
+            top: fx.rect.top,
+            left: fx.rect.left,
+            width: fx.rect.width,
+            height: fx.rect.height,
+            borderRadius: fx.radius,
+          }}
+          aria-hidden="true"
+        >
+          <span className="page-layer__launch-plus">{fx.label}</span>
+          <span className="page-layer__launch-text" />
+        </div>
+      )}
     <motion.div
       ref={shellRef}
       className={shellClass}
-      variants={isSheet ? sheetVariants : pushVariants}
+      variants={
+        origin ? expandVariants : growing ? appearVariants : isSheet ? sheetVariants : pushVariants
+      }
       custom={openedBy}
       style={{
         ...(isSheet ? { y: offset } : { x: offset }),

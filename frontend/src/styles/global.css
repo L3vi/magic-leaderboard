@@ -41,13 +41,17 @@ html.modal-open {
    (not display) keeps layout and window scroll intact for scroll restoration
    on close. Only under sheets (the forms, the only overlays with inputs):
    browsing pages slide over the tab, which has to stay visible to slide back
-   to. */
-body.modal-open {
+   to. And only while the keyboard is up (PageShell sets .keyboard-open):
+   otherwise the dimmed page shows above the sheet, and hiding it once a sheet
+   had opened made that strip jump. The surface color follows the same rule:
+   painted on every overlay, its 0.2s fade shifted the page visibly behind
+   the sheet's grow animation and behind browsing pages as they slid in. */
+body.modal-open.sheet-open.keyboard-open {
   background: var(--surface);
 }
 
-body.modal-open.sheet-open .header,
-body.modal-open.sheet-open .tab-content {
+body.modal-open.sheet-open.keyboard-open .header,
+body.modal-open.sheet-open.keyboard-open .tab-content {
   visibility: hidden;
 }
 

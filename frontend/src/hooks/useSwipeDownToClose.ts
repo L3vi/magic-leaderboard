@@ -20,7 +20,9 @@ export function useSwipeDownToClose(
   y: MotionValue<number>,
   onClose: () => void,
   enabled: boolean,
-  handleSelector?: string
+  handleSelector?: string,
+  /** false: close from where it was dropped and let the page animate the exit. */
+  slideOff = true
 ) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -82,6 +84,10 @@ export function useSwipeDownToClose(
       const velocity = dy / Math.max(1, e.timeStamp - startT);
       const height = el.clientHeight || window.innerHeight;
       if (dy > height * CLOSE_FRACTION || velocity > CLOSE_VELOCITY) {
+        if (!slideOff) {
+          onCloseRef.current();
+          return;
+        }
         animate(y, height, { duration: 0.2, ease: 'easeOut' }).then(() => onCloseRef.current());
       } else {
         settleBack();
@@ -104,5 +110,5 @@ export function useSwipeDownToClose(
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchCancel);
     };
-  }, [ref, y, enabled, handleSelector]);
+  }, [ref, y, enabled, handleSelector, slideOff]);
 }

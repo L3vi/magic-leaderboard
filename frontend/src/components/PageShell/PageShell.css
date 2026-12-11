@@ -214,7 +214,10 @@
 .page-layer__scrim {
   position: absolute;
   inset: 0;
-  background: #000;
+  /* An image, not a color: Safari tints its status bar from a fixed
+     element's background color (ignoring opacity), so a black scrim snapped
+     the status bar to black whenever a page opened. */
+  background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5));
 }
 
 /* Push: a soft shadow on the leading edge sells the "card slid over" depth
@@ -283,10 +286,53 @@
    apps, so a deep page still reads as part of the app: it rises above the
    page. Sheets (the forms) still cover it. */
 @media (max-width: 639px) {
-  body.modal-open:not(.sheet-open) .nav-bar-mobile .nav-bar {
+  body.modal-open:not(.sheet-open):not(.sheet-expanding) .nav-bar-mobile .nav-bar {
     z-index: 200;
   }
   .page-shell--push .page-shell__content {
     padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/* Grow-from-button entrance: a solid copy of the launch button that grows
+   into the sheet, above it (the sheet's form bar sits at z-index 10001). */
+.page-layer__launch-ghost {
+  position: fixed;
+  z-index: 10002;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.page-layer__launch-chip {
+  position: fixed;
+  z-index: 10003;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.page-layer__launch-plus,
+.page-layer__launch-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.page-layer__launch-plus {
+  font-size: 2rem;
+}
+
+.page-layer__launch-text {
+  opacity: 0;
+}
+
+body.sheet-expanding .nav-fab,
+body.sheet-expanding .nav-fab-desktop {
+  visibility: hidden;
 }
