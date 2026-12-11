@@ -12,7 +12,7 @@ const CLOSE_VELOCITY = 0.5; // px per ms
  *
  * A pull is only claimed when the sheet is scrolled to the top (or the touch
  * starts on `handleSelector`, the grabber/header), so pulling down mid-list
- * still scrolls. Unlike the edge swipe this runs in a Safari tab too: Safari
+ * still scrolls. Runs in a Safari tab too: Safari
  * has no competing pull-down gesture on a fixed overlay.
  */
 export function useSwipeDownToClose(

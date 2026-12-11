@@ -1,7 +1,7 @@
 // iOS's own edge swipe (Safari's Back, and the home-screen app's) slides the
 // page itself and only then fires popstate. If we animate that pop too, the
 // page slides out twice. This tells a system swipe-back apart from a Back we
-// started (button, tab tap, our own swipe), which should keep its animation.
+// started (Back button, tab tap), which should keep its animation.
 
 // iOS claims swipes that start within about this far of either edge.
 const EDGE_PX = 24;

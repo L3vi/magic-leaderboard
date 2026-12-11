@@ -2,7 +2,6 @@ import React, { ReactNode } from "react";
 import { motion, useMotionValue, useTransform, type Variants, type Transition } from "framer-motion";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useScrollRestoration } from "../../hooks/useScrollRestoration";
-import { useSwipeToClose } from "../../hooks/useSwipeToClose";
 import { useSwipeDownToClose } from "../../hooks/useSwipeDownToClose";
 import { useOverlayTransition, type OverlayTransition } from "../../context/OverlayTransitionContext";
 import { historyIndex, getHistoryTitle, setHistoryTitle } from "../../context/historyTitles";
@@ -180,11 +179,10 @@ const PageShell: React.FC<PageShellProps> = ({
 
   useEscapeKey(onClose);
 
-  // Push: swipe right from the left edge. Sheet: pull down. The page follows
-  // the finger through `offset`, which is also the value the open/close
-  // animation drives.
+  // Sheet: pull down to close; the sheet follows the finger through `offset`.
+  // Push pages have no swipe of ours: iOS's own edge swipe goes Back, in Safari
+  // and the home-screen app, and running both slid the page out twice.
   const offset = useMotionValue(0);
-  useSwipeToClose(shellRef, offset, onClose, !isSheet);
   useSwipeDownToClose(shellRef, offset, onClose, isSheet, ".page-shell__header");
   // Dim what's underneath, fading out as the page is dragged away.
   const scrimOpacity = useTransform(offset, (v) => {
