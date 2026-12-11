@@ -14,13 +14,14 @@ import {
 import FormActions from '../FormActions/FormActions';
 import { usePlayers } from "../../hooks/usePlayers";
 import { useGames, useAllGames } from "../../hooks/useApi";
-import { useCommanderArt, useCommanderFullImage, useCommanderArtWithPreference } from "../../hooks/useCommanderArt";
+import { useCommanderArt, useCommanderFullImage, useCommanderArtWithPreference, useCommanderFullImageWithPreference } from "../../hooks/useCommanderArt";
 import CardModal from "../CardModal/CardModal";
 import "./NewGame.css";
 import StaticDropdown from '../StaticDropdown/StaticDropdown';
 import ShimmerImage from '../ShimmerImage/ShimmerImage';
 import { scryfallFetch } from '../../services/scryfallClient';
 import { getImageCache } from '../../services/cacheService';
+import { peekCommanderArtPreference } from '../../services/playerArtPreferences';
 import { isRealCommander } from '../../utils/commanderKey';
 
 // CommanderAutocomplete - simple text input with card search
@@ -66,11 +67,23 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
   // huge payload for no useful signal.
   const SEARCH_DEBOUNCE_MS = 400;
   const MIN_QUERY_LENGTH = 2;
+  const prefPlayerId = playerId && playerId !== "__add__" && playerId !== "" ? playerId : undefined;
+  // The plain hooks fetch art the batch pre-fetch hasn't cached (a freshly
+  // searched card); the preference hooks swap in the player's saved art.
   const artUrl = useCommanderArt(committedCommander);
-  const fullImageUrl = useCommanderFullImage(committedCommander);
-  const preferenceArtUrl = useCommanderArtWithPreference(committedCommander, playerId && playerId !== "__add__" && playerId !== "" ? playerId : undefined);
-  const defaultArtUrl = useCommanderArt(defaultCommander || '');
-  const defaultFullImageUrl = useCommanderFullImage(defaultCommander || '');
+  const plainFullImageUrl = useCommanderFullImage(committedCommander);
+  const preferenceArtUrl = useCommanderArtWithPreference(committedCommander, prefPlayerId);
+  const preferenceFullImageUrl = useCommanderFullImageWithPreference(committedCommander, prefPlayerId);
+  const fullImageUrl = preferenceFullImageUrl || plainFullImageUrl;
+  const plainDefaultArtUrl = useCommanderArt(defaultCommander || '');
+  const plainDefaultFullImageUrl = useCommanderFullImage(defaultCommander || '');
+  const preferenceDefaultArtUrl = useCommanderArtWithPreference(defaultCommander || '', prefPlayerId);
+  const preferenceDefaultFullImageUrl = useCommanderFullImageWithPreference(defaultCommander || '', prefPlayerId);
+  const defaultArtUrl = preferenceDefaultArtUrl || plainDefaultArtUrl;
+  const defaultFullImageUrl = preferenceDefaultFullImageUrl || plainDefaultFullImageUrl;
+
+  const historyThumb = (name: string) =>
+    (prefPlayerId && peekCommanderArtPreference(prefPlayerId, name).pref?.artUrl) || getImageCache(name)?.art || undefined;
 
   // The mobile keyboard shrinks the *visual* viewport but NOT the layout
   // viewport (window.innerHeight) on iOS, so floating-ui's default overflow
@@ -294,7 +307,7 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
 
     // If input is empty, show previous commanders
     if (!val.trim()) {
-      setResults(previousCommanders.map(cmd => ({ name: cmd.name, id: cmd.name, partnerCommander: cmd.partnerCommander, image: getImageCache(cmd.name)?.art || undefined })));
+      setResults(previousCommanders.map(cmd => ({ name: cmd.name, id: cmd.name, partnerCommander: cmd.partnerCommander, image: historyThumb(cmd.name) })));
       setNoResults(false);
       setShowDropdown(true);
       setLoading(false);
@@ -344,7 +357,7 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
     isFocusedRef.current = true;
     // Show previous commanders when input is focused and empty
     if (!value.trim() && previousCommanders.length > 0) {
-      setResults(previousCommanders.map(cmd => ({ name: cmd.name, id: cmd.name, partnerCommander: cmd.partnerCommander, image: getImageCache(cmd.name)?.art || undefined })));
+      setResults(previousCommanders.map(cmd => ({ name: cmd.name, id: cmd.name, partnerCommander: cmd.partnerCommander, image: historyThumb(cmd.name) })));
       setShowDropdown(true);
     }
   };
@@ -365,7 +378,7 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
   const handleInputClick = () => {
     // When clicking an empty input, show previous commanders
     if (!value.trim() && previousCommanders.length > 0) {
-      setResults(previousCommanders.map(cmd => ({ name: cmd.name, id: cmd.name, partnerCommander: cmd.partnerCommander, image: getImageCache(cmd.name)?.art || undefined })));
+      setResults(previousCommanders.map(cmd => ({ name: cmd.name, id: cmd.name, partnerCommander: cmd.partnerCommander, image: historyThumb(cmd.name) })));
       setShowDropdown(true);
     }
   };

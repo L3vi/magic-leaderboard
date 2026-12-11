@@ -323,15 +323,13 @@ export function useCommanderArtStateWithPreference(
     // batch fills the cache (this effect re-runs on cacheVersion).
     setState(resolveImmediate());
 
-    // Resolve the player's preference (Firestore, memoized per player) so the
-    // first cold load can swap a default to the player's chosen art once known.
-    if (playerId && peekCommanderArtPreference(playerId, commander).known === false) {
+    // Read the player's preference from Firestore even when the localStorage
+    // copy already "knows" it: that copy can predate art chosen on another
+    // device, and trusting it would pin the old art forever. The read is
+    // memoized per player per session, so this is one getDoc, not one per render.
+    if (playerId) {
       getCommanderArtPreference(playerId, commander)
-        .then((preference) => {
-          if (!isMounted) return;
-          if (preference) setState({ url: preference.artUrl, loading: false });
-          else setState(resolveImmediate());
-        })
+        .then(() => { if (isMounted) setState(resolveImmediate()); })
         .catch(() => { /* keep showing the cached default */ });
     }
 
@@ -390,13 +388,9 @@ export function useCommanderFullImageWithPreference(
     // Cache-only (the batch pre-fetch is the sole fetcher); repaint on cacheVersion.
     setImgUrl(resolveImmediate());
 
-    if (playerId && peekCommanderArtPreference(playerId, commander).known === false) {
+    if (playerId) {
       getCommanderArtPreference(playerId, commander)
-        .then((preference) => {
-          if (!isMounted) return;
-          if (preference) setImgUrl(preference.fullImageUrl);
-          else setImgUrl(resolveImmediate());
-        })
+        .then(() => { if (isMounted) setImgUrl(resolveImmediate()); })
         .catch(() => { /* keep cached default */ });
     }
 
