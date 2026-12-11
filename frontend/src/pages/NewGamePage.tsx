@@ -42,6 +42,12 @@ const NewGamePage: React.FC = () => {
     goBackOr(navigate, "/games");
   };
 
+  // Back and swipe-down keep the draft to resume; Cancel throws it away.
+  const handleCancel = () => {
+    setDraft(null);
+    handleClose();
+  };
+
   const handleSubmit = async (gameData: any) => {
     try {
       await addGame(gameData, gameId);
@@ -68,7 +74,7 @@ const NewGamePage: React.FC = () => {
         ) : undefined
       }
     >
-      <NewGame key={formKey} onSubmit={handleSubmit} onCancel={handleClose} draft={startDraft} onDraftChange={handleDraftChange} />
+      <NewGame key={formKey} onSubmit={handleSubmit} onCancel={handleCancel} draft={startDraft} onDraftChange={handleDraftChange} />
     </PageShell>
   );
 };
