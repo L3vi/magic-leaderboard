@@ -5,7 +5,9 @@ import { useEffect, type RefObject } from "react";
 // ignores ~40pt up (the grace period), coming back somewhere under 100pt.
 const DOWN = 40;
 const UP = 70;
-// Within this of the top the bar is always full, as in Safari.
+// Within this of the top the bar is always full, as in Safari. Unlike Safari,
+// reaching the bottom leaves it minimized: on a list it popped up over the
+// last rows and read as a glitch.
 const TOP = 24;
 
 /**
@@ -66,7 +68,7 @@ export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled 
       lastY = y;
       if (delta === 0) return;
 
-      if (y <= TOP || (y >= maxY - 2 && y > DOWN)) {
+      if (y <= TOP) {
         set(false);
         return;
       }
