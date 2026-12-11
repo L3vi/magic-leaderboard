@@ -128,7 +128,7 @@ const CardModal: React.FC<CardModalProps> = ({
 
   const modalContent = (
     <motion.div 
-      className="card-modal-overlay"
+      className={`card-modal-overlay${variants.length > 0 && playerId ? " has-actions" : ""}`}
       onClick={onClose}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}

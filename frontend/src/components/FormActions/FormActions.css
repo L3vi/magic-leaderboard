@@ -32,27 +32,24 @@
   border-radius: 0.75rem;
 }
 
-/* Variant: in-flow bottom bar for modals. Matches the standard form bar
-   (right-aligned on desktop, spread on mobile) but stays inside the modal
-   content instead of floating over the viewport. Sticks to the bottom of the
-   scrollable modal so the buttons stay reachable, with a backdrop so card art
-   doesn't bleed through while scrolling. */
+/* Variant: modal bar pinned to the viewport at exactly the spot the
+   .form-actions-form bar occupies, so Cancel/Save never move with the modal's
+   content. Must be rendered outside any transformed ancestor (the modal's
+   scale animation would re-anchor position: fixed), hence the portal. */
 .form-actions-modal {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  width: 100%;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+  z-index: 10001;
+  padding: 0 2rem 0 0;
   box-sizing: border-box;
-  margin-top: 1rem;
-  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
-  background: transparent;
   justify-content: flex-end;
+  pointer-events: none;
 }
 
-@media (max-width: 639px) {
-  .form-actions-modal {
-    justify-content: space-between;
-  }
+.form-actions-modal > * {
+  pointer-events: auto;
 }
 
 /* Spinner Animation */
@@ -74,7 +71,8 @@
 
 /* Mobile Overrides */
 @media (max-width: 639px) {
-  .form-actions-form {
+  .form-actions-form,
+  .form-actions-modal {
     bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
     gap: 0.75rem;
     padding: 0 1rem;

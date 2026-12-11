@@ -13,10 +13,23 @@
   overflow: hidden;
 }
 
+/* Keep the panel clear of the viewport-pinned Cancel/Save bar: button height
+   plus the bar's bottom offset (FormActions.css) plus a 1rem gap. */
+.card-modal-overlay.has-actions {
+  box-sizing: border-box;
+  padding: 1rem 0 calc(6.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 639px) {
+  .card-modal-overlay.has-actions {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .card-modal-content {
   position: relative;
   max-width: 90vw;
-  max-height: 90vh;
+  max-height: min(90vh, 100%);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: 0.75rem;
@@ -112,4 +125,10 @@
 
 .card-modal-close:active {
   transform: scale(0.95);
+}
+
+/* The page's own Cancel/Create bar sits in the same spot; without this it
+   peeks out from behind the picker's narrower Save button. */
+body:has(.card-modal-overlay.has-actions) .form-actions-form {
+  visibility: hidden;
 }

@@ -10,7 +10,7 @@ interface FormActionsProps {
   isDisabled?: boolean;
   submitType?: "button" | "submit";
   loadingText?: string;
-  variant?: "form" | "fixed" | "modal"; // "form" sticky page bottom, "fixed" floating, "modal" in-flow bottom bar inside a modal
+  variant?: "form" | "fixed" | "modal"; // "form" sticky page bottom, "fixed" floating, "modal" same spot as "form" but viewport-fixed, for overlays
 }
 
 const FormActions: React.FC<FormActionsProps> = ({

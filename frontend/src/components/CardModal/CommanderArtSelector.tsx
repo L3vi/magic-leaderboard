@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import ReactDOM from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { CardVariant } from "../../hooks/useCommanderArt";
 import FormActions from "../FormActions/FormActions";
@@ -126,16 +127,19 @@ const CommanderArtSelector: React.FC<CommanderArtSelectorProps> = ({
           {saveError}
         </div>
       )}
-      <FormActions
-        submitLabel="Save"
-        cancelLabel="Cancel"
-        onSubmit={handleSave}
-        onCancel={onCancel}
-        isSubmitting={isSaving}
-        isDisabled={!selectedVariant || selectedVariant.id === currentVariantId}
-        submitType="button"
-        variant="modal"
-      />
+      {ReactDOM.createPortal(
+        <FormActions
+          submitLabel="Save"
+          cancelLabel="Cancel"
+          onSubmit={handleSave}
+          onCancel={onCancel}
+          isSubmitting={isSaving}
+          isDisabled={!selectedVariant || selectedVariant.id === currentVariantId}
+          submitType="button"
+          variant="modal"
+        />,
+        document.body
+      )}
     </div>
   );
 };
