@@ -152,6 +152,25 @@
   }
 }
 
+/* An unsaved game is waiting: + becomes a pencil with a dot, like an unread
+   badge. Positioned only to anchor the dot; the stray `bottom` on .nav-fab
+   would otherwise lift the button off the tab bar's line. */
+.nav-fab.nav-fab--resume,
+.nav-fab-desktop.nav-fab--resume {
+  position: relative;
+  bottom: auto;
+}
+.nav-fab-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--danger);
+  border: 2px solid var(--background);
+}
+
 /* Desktop New Game button — in flow at the right end of the nav row. */
 .nav-fab-desktop {
   flex-shrink: 0;

@@ -530,6 +530,10 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
 type NewGameProps = {
   onSubmit: (gameData: any) => void | Promise<void>;
   onCancel?: () => void;
+  // An unfinished form to pick up again, and where to report this one's
+  // progress (null once it's back to its untouched state).
+  draft?: { fields: unknown[]; notes: string } | null;
+  onDraftChange?: (draft: { fields: PlayerField[]; notes: string } | null) => void;
   initialData?: {
     dateCreated: string;
     notes: string;
@@ -556,13 +560,16 @@ interface PlayerField {
   // commander field is left untouched. A partner pair defaults as a pair.
   lastPlayedCommander?: string;
   lastPlayedPartner?: string;
+  // The player closed the suggested partner: keep it closed when the history
+  // finishes loading.
+  partnerDismissed?: boolean;
   // Art chosen for a player who isn't saved yet; saved with the game.
   pendingArt?: PendingArt;
 }
 
 let nextFieldKey = 1;
 
-const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) => {
+const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData, draft, onDraftChange }) => {
   const players = usePlayers();
   const { games: gamesData } = useGames();
   const { activeSession, smartRefreshPlayers } = useSession();
@@ -653,6 +660,12 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
       setNotes(initialData.notes || '');
       return;
     }
+    if (draft) {
+      initializedRef.current = true;
+      setPlayerFields((draft.fields as PlayerField[]).map(f => ({ ...f, key: nextFieldKey++ })));
+      setNotes(draft.notes);
+      return;
+    }
     if (players.length === 0) return;
     initializedRef.current = true;
     const defaultPlayers = getLeastRecentlyPlayedPlayers();
@@ -686,13 +699,31 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
       fields.map(f => {
         if (isUnsavedPlayer(f.playerId)) return f;
         const deck = getLastPlayedDeck(f.playerId);
-        return { ...f, lastPlayedCommander: deck.commander, lastPlayedPartner: deck.partner };
+        return { ...f, lastPlayedCommander: deck.commander, lastPlayedPartner: f.partnerDismissed ? '' : deck.partner };
       })
     );
     // eslint-disable-next-line
   }, [allGamesData]);
 
   const [notes, setNotes] = useState("");
+
+  // Report the form as a draft once the player has changed something. Only what
+  // they chose counts: the last-played hints fill in on their own later.
+  const untouchedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!onDraftChange || initialData || playerFields.length === 0) return;
+    const chosen = JSON.stringify({
+      notes,
+      fields: playerFields.map(f => [f.playerId, f.commander, f.partnerCommander, f.partnerOpen, f.placement, f.addNew, f.newName, f.pendingArt?.variant.id, !!f.partnerDismissed]),
+    });
+    if (untouchedRef.current === null) {
+      // A resumed draft is already touched; a fresh form starts untouched.
+      untouchedRef.current = draft ? '' : chosen;
+      if (!draft) return;
+    }
+    onDraftChange(chosen === untouchedRef.current ? null : { fields: playerFields, notes });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerFields, notes]);
   const [selectedCard, setSelectedCard] = useState<{ name: string; imageUrl: string; fieldKey: number } | null>(null);
 
   const handlePlayerChange = (idx: number, playerId: string) => {
@@ -727,6 +758,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
           newName: f.newName,
           lastPlayedCommander: f.lastPlayedCommander,
           lastPlayedPartner: f.lastPlayedPartner,
+          partnerDismissed: f.partnerDismissed,
           pendingArt: f.pendingArt,
         });
         const here = carry(fields[idx]);
@@ -742,7 +774,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
       const deck = getLastPlayedDeck(playerId);
       return fields.map((f, i) =>
         i === idx
-          ? { ...f, playerId, addNew: false, newName: '', lastPlayedCommander: deck.commander, lastPlayedPartner: deck.partner, commander: '', partnerCommander: '', partnerOpen: false, pendingArt: undefined }
+          ? { ...f, playerId, addNew: false, newName: '', lastPlayedCommander: deck.commander, lastPlayedPartner: deck.partner, partnerDismissed: false, commander: '', partnerCommander: '', partnerOpen: false, pendingArt: undefined }
           : f
       );
     });
@@ -775,7 +807,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData }) =>
   // Close the partner box (the player is running the primary alone this time).
   const handleRemovePartner = (idx: number) => {
     setPlayerFields(fields => fields.map((f, i) =>
-      i === idx ? { ...f, partnerCommander: '', partnerOpen: false, lastPlayedPartner: '' } : f
+      i === idx ? { ...f, partnerCommander: '', partnerOpen: false, lastPlayedPartner: '', partnerDismissed: true } : f
     ));
   };
 

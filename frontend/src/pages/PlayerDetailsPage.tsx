@@ -1,5 +1,6 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { goBackOr } from "../context/historyTitles";
 import DetailsPageShell from "../components/DetailsPageShell/DetailsPageShell";
 import PlayerDetails from "../components/Players/PlayerDetails";
 import type { PlayerRowDisplay as Player } from "../types";
@@ -12,11 +13,11 @@ import type { Game } from "../types";
 const PlayerDetailsPage: React.FC = () => {
   const { playerName } = useParams<{ playerName: string }>();
   const navigate = useNavigate();
-  const { games: gamesRaw, players: playersRaw } = useSession();
+  const { games: gamesRaw, players: playersRaw, loading } = useSession();
   const { games: allGames } = useAllGames();
 
   const handleClose = () => {
-    navigate(-1);
+    goBackOr(navigate, "/players");
   };
 
   const handleGameClick = (gameId: string) => {
@@ -103,7 +104,8 @@ const PlayerDetailsPage: React.FC = () => {
       <DetailsPageShell
         title="Player Details"
         onClose={handleClose}
-        error={`Player "${decodedName}" not found`}
+        loading={loading}
+        error={loading ? undefined : `${decodedName} isn't in the season you're viewing.`}
       />
     );
   }

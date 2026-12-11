@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { goBackOr } from "../context/historyTitles";
 import DetailsPageShell from "../components/DetailsPageShell/DetailsPageShell";
 import { useSession } from "../context/SessionContext";
 import { useAllGames } from "../hooks/useApi";
@@ -55,7 +56,7 @@ const PlayerCommandersPage: React.FC = () => {
     );
   }, [allGames, playerId, activeSession]);
 
-  const handleClose = () => navigate(-1);
+  const handleClose = () => goBackOr(navigate, "/players");
 
   if (!loading && !playerId) {
     return (

@@ -24,6 +24,7 @@ import { OverlayTransitionProvider, isSheetPath, type OverlayTransition } from "
 import { isSystemSwipeBack, markOwnBack } from "./context/edgeSwipe";
 import { ArtPreferenceProvider } from "./context/ArtPreferenceContext";
 import ConnectionBanner from "./components/ConnectionBanner/ConnectionBanner";
+import { NewGameDraftProvider } from "./context/NewGameDraftContext";
 import { useSwipeTabs } from "./hooks/useSwipeTabs";
 import { historyIndex, setHistoryTitle } from "./context/historyTitles";
 
@@ -51,6 +52,11 @@ function MainLayout() {
   };
 
   const [activeTab, setActiveTab] = React.useState<TabType>(() => {
+    // A link into a tab's page (a shared game, say) belongs to that tab; only
+    // the forms fall back to the tab last used.
+    if (/^\/(games|stats|players)(\/|$)/.test(location.pathname)) {
+      return getTabFromPath(location.pathname);
+    }
     const savedTab = localStorage.getItem('activeTab');
     if (savedTab === 'games' || savedTab === 'players' || savedTab === 'stats') {
       return savedTab as TabType;
@@ -258,12 +264,14 @@ function App() {
         <ConnectionBanner />
         <NavigationProvider>
           <ArtPreferenceProvider>
+            <NewGameDraftProvider>
             <Router basename={process.env.NODE_ENV === 'production' ? "/magic-leaderboard" : "/"}>
               <Routes>
                 <Route path="/" element={<AppRedirect />} />
                 <Route path="/*" element={<AnimatedRoutes />} />
               </Routes>
             </Router>
+            </NewGameDraftProvider>
           </ArtPreferenceProvider>
         </NavigationProvider>
       </SessionProvider>

@@ -11,6 +11,8 @@ import "./PageShell.css";
 interface PageShellProps {
   /** Centered header title. */
   title: string;
+  /** Optional small line under the title (e.g. which season a form saves to). */
+  subtitle?: string;
   /** Called on the back button and on Escape. */
   onClose: () => void;
   /**
@@ -138,6 +140,7 @@ const releaseScrollLock = () => {
  */
 const PageShell: React.FC<PageShellProps> = ({
   title,
+  subtitle,
   onClose,
   backLabel,
   headerAction,
@@ -206,12 +209,35 @@ const PageShell: React.FC<PageShellProps> = ({
       el.style.height = shrunk ? `${vv.height}px` : "";
       el.style.bottom = shrunk ? "auto" : "";
     };
+    // The sticky Cancel/Save bar sits right above the keyboard, so a field iOS
+    // scrolls "into view" can still end up under it. Nudge the focused field up
+    // until it clears the bar.
+    const keepFocusedClear = () => {
+      const field = document.activeElement as HTMLElement | null;
+      const bar = el.querySelector<HTMLElement>(".form-actions-form");
+      if (!field || !bar || !el.contains(field) || !field.matches("input, textarea")) return;
+      const overlap = field.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 12;
+      if (overlap > 0) el.scrollBy({ top: overlap, behavior: "smooth" });
+    };
+    let focusTimer: number | undefined;
+    const onFocusIn = () => {
+      // Wait for the keyboard to finish opening and the shell to resize.
+      window.clearTimeout(focusTimer);
+      focusTimer = window.setTimeout(keepFocusedClear, 350);
+    };
+    const onResize = () => {
+      sync();
+      keepFocusedClear();
+    };
     sync();
-    vv.addEventListener("resize", sync);
+    vv.addEventListener("resize", onResize);
     vv.addEventListener("scroll", sync);
+    el.addEventListener("focusin", onFocusIn);
     return () => {
-      vv.removeEventListener("resize", sync);
+      window.clearTimeout(focusTimer);
+      vv.removeEventListener("resize", onResize);
       vv.removeEventListener("scroll", sync);
+      el.removeEventListener("focusin", onFocusIn);
     };
   }, []);
 
@@ -265,7 +291,14 @@ const PageShell: React.FC<PageShellProps> = ({
         >
           {resolvedBackLabel}
         </button>
-        <h1>{title}</h1>
+        {subtitle ? (
+          <div className="page-shell__titles">
+            <h1>{title}</h1>
+            <span className="page-shell__subtitle">{subtitle}</span>
+          </div>
+        ) : (
+          <h1>{title}</h1>
+        )}
         {headerAction ? (
           <div className="page-shell__action">{headerAction}</div>
         ) : (

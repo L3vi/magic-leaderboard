@@ -3,6 +3,14 @@ import React from "react";
 import "./NavBar.css";
 import { useCollapseOnScroll } from "../../hooks/useCollapseOnScroll";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useNewGameDraft } from "../../context/NewGameDraftContext";
+
+const PencilIcon: React.FC<{ size: number }> = ({ size }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+		<path d="M12 20h9" />
+		<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+	</svg>
+);
 
 /** The three primary content tabs. */
 export type TabType = "players" | "games" | "stats";
@@ -39,6 +47,9 @@ const TAB_INDEX: Record<TabType, number> = { players: 0, games: 1, stats: 2 };
  */
 
 const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hideNewGameButton = false }) => {
+	// An unsaved game is waiting: + reopens it, so it says so.
+	const { draft } = useNewGameDraft();
+	const resuming = !!draft;
 	const navRef = React.useRef<HTMLDivElement>(null);
 	const isMobile = useMediaQuery("(max-width: 639px)");
 	useCollapseOnScroll(navRef, isMobile);
@@ -84,21 +95,27 @@ const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hid
 					{/* Mobile FAB */}
 					{!hideNewGameButton && (
 						<button
-							className="nav-fab"
-							aria-label="Add Game"
+							className={`nav-fab${resuming ? " nav-fab--resume" : ""}`}
+							aria-label={resuming ? "Resume unsaved game" : "Add Game"}
 							tabIndex={0}
 							role="button"
 							onClick={onNewGame}
 						>
-							+
+							{resuming ? <PencilIcon size={24} /> : "+"}
+							{resuming && <span className="nav-fab-badge" aria-hidden="true" />}
 						</button>
 					)}
 					{/* Desktop New Game button: sits in the nav row beside the tabs
 					    (in flow, not floating) so it can never cover page content. */}
 					{!hideNewGameButton && (
-						<button className="nav-fab-desktop" aria-label="Add New Game" onClick={onNewGame}>
-							<span className="nav-fab-icon">+</span>
-							<span className="nav-fab-label">New Game</span>
+						<button
+							className={`nav-fab-desktop${resuming ? " nav-fab--resume" : ""}`}
+							aria-label={resuming ? "Resume unsaved game" : "Add New Game"}
+							onClick={onNewGame}
+						>
+							<span className="nav-fab-icon">{resuming ? <PencilIcon size={20} /> : "+"}</span>
+							<span className="nav-fab-label">{resuming ? "Resume Game" : "New Game"}</span>
+							{resuming && <span className="nav-fab-badge" aria-hidden="true" />}
 						</button>
 					)}
 				</div>

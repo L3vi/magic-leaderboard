@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { goBackOr } from "../context/historyTitles";
 import { useSession } from "../context/SessionContext";
 import { getCachedCommanderColors } from "../utils/commanderColorCache";
 import { colorKey, comboLabel, COLOR_HEX, COLOR_MAP } from "../utils/colorCombos";
@@ -60,7 +61,7 @@ const AllCombinationsPage: React.FC = () => {
       .sort((a, b) => b.plays - a.plays || b.wins - a.wins || a.key.localeCompare(b.key));
   }, [games]);
 
-  const handleClose = () => navigate(-1);
+  const handleClose = () => goBackOr(navigate, "/stats");
 
   const renderPips = (key: string) =>
     key.split("").map((c, i) => (
