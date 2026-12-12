@@ -24,8 +24,8 @@ interface PageShellProps {
   /** Called on the back button and on Escape. */
   onClose: () => void;
   /**
-   * Back button label (top-left). Defaults to the previous page's name for a
-   * push page ("‹ Anson"), else "← Back".
+   * Back button text (top-left), drawn after the back chevron. Defaults to the
+   * previous page's name for a push page ("Anson"), else "Back".
    */
   backLabel?: string;
   /** Optional top-right header action (e.g. Edit / Delete). */
@@ -214,7 +214,7 @@ const PageShell: React.FC<PageShellProps> = ({
   // Like iOS: name the previous page when it fits, otherwise plain "Back" (a
   // long name would run into the centered title).
   const resolvedBackLabel =
-    backLabel ?? (prevTitle && prevTitle.length <= 9 ? `‹ ${prevTitle}` : prevTitle ? "‹ Back" : "← Back");
+    backLabel ?? (prevTitle && prevTitle.length <= 9 ? prevTitle : "Back");
   const shellRef = React.useRef<HTMLDivElement>(null);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const scrimRef = React.useRef<HTMLDivElement>(null);
@@ -670,7 +670,10 @@ const PageShell: React.FC<PageShellProps> = ({
           }}
           aria-label={prevTitle ? `Back to ${prevTitle}` : resolvedBackLabel}
         >
-          {resolvedBackLabel}
+          <svg className="page-shell__back-icon" viewBox="0 0 10 18" aria-hidden="true">
+            <path d="M8.5 1.5 1.5 9l7 7.5" />
+          </svg>
+          <span className="page-shell__back-label">{resolvedBackLabel}</span>
         </button>
         {subtitle ? (
           <div className="page-shell__titles">
