@@ -128,6 +128,11 @@ const GROW_MS = 400;
 const FADE_MS = GROW_MS * 0.7;
 const FADE_START_MS = GROW_MS - FADE_MS;
 const GROW_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+// Opening: the wipe stays near-solid purple until it's almost full size (still
+// ~80% at 70% of the way), then gives way to the form. Faded on a straight
+// ease-in-out it was mostly see-through while still small, and barely read as
+// the button turning into the sheet.
+const REVEAL_EASE = "cubic-bezier(0.7, 0, 0.85, 0.15)";
 const SHEET_RADIUS = 14;
 // Clips the sheet (on screen at s, drawn at scale k) to the rect b, so it
 // never shows past the wipe. clip-path works in the sheet's unscaled pixels.
@@ -283,9 +288,8 @@ const PageShell: React.FC<PageShellProps> = ({
       easing: GROW_EASE,
     });
     const reveal = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: FADE_MS,
-      delay: FADE_START_MS,
-      easing: "ease-in-out",
+      duration: GROW_MS,
+      easing: REVEAL_EASE,
       fill: "both",
     });
     const all: (Animation | undefined)[] = [grow, hideSheet, dim, reveal];

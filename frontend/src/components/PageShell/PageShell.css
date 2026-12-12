@@ -346,9 +346,12 @@ body.keyboard-open .page-layer {
 }
 
 /* Grow-from-button entrance: a solid copy of the launch button that grows
-   into the sheet, above it (the sheet's form bar sits at z-index 10001). */
+   into the sheet, above it (the sheet's form bar sits at z-index 10001).
+   Absolute in the layer, which sits at the top of the screen, so the viewport
+   coordinates it's given still line up. Fixed, it turned Safari's bottom
+   toolbar solid purple while it covered the bottom edge (see the pull tint). */
 .page-layer__launch-ghost {
-  position: fixed;
+  position: absolute;
   z-index: 10002;
   box-sizing: border-box;
   pointer-events: none;
