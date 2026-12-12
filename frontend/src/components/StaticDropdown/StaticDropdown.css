@@ -47,6 +47,7 @@
   z-index: 1200;
   max-height: 300px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .autocomplete-dropdown li {
   padding: 0.75rem 1rem;
