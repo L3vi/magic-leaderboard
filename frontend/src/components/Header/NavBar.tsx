@@ -40,6 +40,15 @@ const NAV_ITEMS = [
 // equal-width), so it follows the bar as it shrinks.
 const TAB_INDEX: Record<TabType, number> = { players: 0, games: 1, stats: 2 };
 
+// Drawn rather than typed: a "+" character sits wherever the font puts it, and
+// iOS Safari drew it about 2.7px below the button's center. Sized in em to
+// match the glyph it replaced: 15px wide, 2.5px stroke at the FAB's 32px.
+const PlusIcon = () => (
+	<svg className="plus-icon" viewBox="0 0 16 16" aria-hidden="true">
+		<path d="M8 0.5v15M0.5 8h15" stroke="currentColor" strokeWidth="2.5" />
+	</svg>
+);
+
 /**
  * NavBar component for the Magic Leaderboard app.
  * - Responsive navigation bar for desktop and mobile.
@@ -105,7 +114,7 @@ const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hid
 								onNewGame?.();
 							}}
 						>
-							{resuming ? <PencilIcon size={24} /> : "+"}
+							{resuming ? <PencilIcon size={24} /> : <PlusIcon />}
 							{resuming && <span className="nav-fab-badge" aria-hidden="true" />}
 						</button>
 					)}
@@ -120,7 +129,7 @@ const NavBar: React.FC<NavBarProps> = ({ activeTab, setActiveTab, onNewGame, hid
 								onNewGame?.();
 							}}
 						>
-							<span className="nav-fab-icon">{resuming ? <PencilIcon size={20} /> : "+"}</span>
+							<span className="nav-fab-icon">{resuming ? <PencilIcon size={20} /> : <PlusIcon />}</span>
 							<span className="nav-fab-label">{resuming ? "Resume Game" : "New Game"}</span>
 							{resuming && <span className="nav-fab-badge" aria-hidden="true" />}
 						</button>

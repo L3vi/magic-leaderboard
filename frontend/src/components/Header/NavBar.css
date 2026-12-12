@@ -136,6 +136,12 @@
   transition: all 0.18s;
 }
 
+.plus-icon {
+  display: block;
+  width: 0.5em;
+  height: 0.5em;
+}
+
 .nav-fab:focus {
   background: rgba(124, 58, 237, 0.9);
   border-color: rgba(124, 58, 237, 0.6);
