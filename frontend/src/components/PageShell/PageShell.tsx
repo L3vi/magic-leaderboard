@@ -122,13 +122,16 @@ const box = (x: DOMRect) => ({
   width: `${x.width}px`,
   height: `${x.height}px`,
 });
-const GROW_MS = 380;
-const REVEAL_MS = 160;
-// Opening: the form starts showing through the wipe a third of the way in.
-const REVEAL_START_MS = GROW_MS * 0.35;
-const REVEAL_OVERLAP_MS = GROW_MS * 0.75;
+const GROW_MS = 400;
+// The wipe and the form cross-fade over most of the grow/shrink, so each shows
+// through the other instead of one waiting for the other.
+const FADE_MS = GROW_MS * 0.7;
+const FADE_START_MS = GROW_MS - FADE_MS;
 const GROW_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 const SHEET_RADIUS = 14;
+// Clips the sheet (bounds s) to the button's rect b, so it never shows past the wipe.
+const clipTo = (b: DOMRect, s: DOMRect, radius: string) =>
+  `inset(${b.top - s.top}px ${s.right - b.right}px ${s.bottom - b.bottom}px ${b.left - s.left}px round ${radius})`;
 
 // Body scroll lock is refcounted across PageShell instances. During an
 // overlay→overlay navigation, framer-motion's AnimatePresence keeps the
@@ -254,14 +257,10 @@ const PageShell: React.FC<PageShellProps> = ({
       ],
       { duration: GROW_MS, easing: GROW_EASE, fill: "forwards" }
     );
-    // The sheet grows inside the same shape as the wipe, so the form can show
-    // through it partway through without spilling past its edges.
-    const inset = (t: number, rt: number, bt: number, l: number, rad: string) =>
-      `inset(${t}px ${rt}px ${bt}px ${l}px round ${rad})`;
     const hideSheet = el.animate(
       [
-        { clipPath: inset(b.top - s.top, s.right - b.right, s.bottom - b.bottom, b.left - s.left, `${r}px ${r}px ${r}px ${r}px`) },
-        { clipPath: inset(0, 0, 0, 0, `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px`) },
+        { clipPath: clipTo(b, s, `${r}px ${r}px ${r}px ${r}px`) },
+        { clipPath: clipTo(s, s, `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px`) },
       ],
       { duration: GROW_MS, easing: GROW_EASE }
     );
@@ -271,8 +270,8 @@ const PageShell: React.FC<PageShellProps> = ({
       easing: GROW_EASE,
     });
     const reveal = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: REVEAL_OVERLAP_MS,
-      delay: REVEAL_START_MS,
+      duration: FADE_MS,
+      delay: FADE_START_MS,
       easing: "ease-in-out",
       fill: "both",
     });
@@ -303,7 +302,7 @@ const PageShell: React.FC<PageShellProps> = ({
             { backgroundColor: "transparent", borderColor: "transparent", boxShadow: "none" },
             { backgroundColor: ts.backgroundColor, borderColor: ts.borderTopColor, boxShadow: ts.boxShadow },
           ],
-          { duration: REVEAL_OVERLAP_MS, delay: REVEAL_START_MS, easing: "ease-in-out", fill: "both" }
+          { duration: FADE_MS, delay: FADE_START_MS, easing: "ease-in-out", fill: "both" }
         ),
         plus.animate([{ opacity: 1 }, { opacity: 0 }], { ...morph, duration: GROW_MS * 0.4 }),
         text.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -351,8 +350,8 @@ const PageShell: React.FC<PageShellProps> = ({
   }, []);
 
   // Closing (any way: Cancel, Back, a pull down, after saving): the open
-  // animation in reverse. The form fades to the button's purple, then shrinks
-  // back into the button while "Create Game" turns back into "+".
+  // animation in reverse. The form shrinks back into the button, fading to its
+  // purple as it goes, while "Create Game" turns back into "+".
   React.useLayoutEffect(() => {
     if (!closing) return;
     const launcher = growing && !transition.instant ? findLauncher() : null;
@@ -374,15 +373,21 @@ const PageShell: React.FC<PageShellProps> = ({
     const r = Math.min(fx.radius, b.width / 2, b.height / 2);
     document.body.classList.add("sheet-expanding");
     const all: (Animation | undefined)[] = [
-      ghost.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REVEAL_MS, easing: "ease-in", fill: "both" }),
-      el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: GROW_MS, delay: REVEAL_MS, fill: "forwards" }),
+      ghost.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-in-out", fill: "both" }),
+      el.animate(
+        [
+          { clipPath: clipTo(s, s, `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px`) },
+          { clipPath: clipTo(b, s, `${r}px ${r}px ${r}px ${r}px`), opacity: 0 },
+        ],
+        { duration: GROW_MS, easing: GROW_EASE, fill: "forwards" }
+      ),
     ];
     const shrink = ghost.animate(
       [
         { ...box(s), borderRadius: `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px` },
         { ...box(b), borderRadius: `${r}px ${r}px ${r}px ${r}px` },
       ],
-      { duration: GROW_MS, delay: REVEAL_MS, easing: GROW_EASE, fill: "both" }
+      { duration: GROW_MS, easing: GROW_EASE, fill: "both" }
     );
     all.push(shrink);
     const scrim = scrimRef.current;
@@ -390,7 +395,6 @@ const PageShell: React.FC<PageShellProps> = ({
       all.push(
         scrim.animate([{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], {
           duration: GROW_MS,
-          delay: REVEAL_MS,
           easing: GROW_EASE,
           fill: "forwards",
         })
@@ -408,14 +412,14 @@ const PageShell: React.FC<PageShellProps> = ({
       text.style.fontSize = ts.fontSize;
       text.style.fontWeight = ts.fontWeight;
       submit.style.visibility = "hidden";
-      const morph = { duration: GROW_MS, delay: REVEAL_MS, fill: "both" as const };
+      const morph = { duration: GROW_MS, fill: "both" as const };
       all.push(
         chip.animate(
           [
             { backgroundColor: ts.backgroundColor, borderColor: ts.borderTopColor, boxShadow: ts.boxShadow },
             { backgroundColor: "transparent", borderColor: "transparent", boxShadow: "none" },
           ],
-          { duration: REVEAL_MS, easing: "ease-in", fill: "both" }
+          { duration: FADE_MS, easing: "ease-in-out", fill: "both" }
         ),
         chip.animate(
           [
@@ -428,7 +432,7 @@ const PageShell: React.FC<PageShellProps> = ({
         plus.animate([{ opacity: 0 }, { opacity: 1 }], {
           ...morph,
           duration: GROW_MS * 0.4,
-          delay: REVEAL_MS + GROW_MS * 0.6,
+          delay: GROW_MS * 0.6,
         })
       );
     }
