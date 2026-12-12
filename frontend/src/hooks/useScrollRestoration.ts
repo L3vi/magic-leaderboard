@@ -6,8 +6,8 @@ import { useLocation } from "react-router-dom";
  *
  * The app has two kinds of scrollers: the main Players/Games tabs scroll the
  * window (their `.tab-content` only sets a min-height, so the document grows
- * and scrolls), while overlay/detail pages scroll inside their own fixed
- * `.page-shell` root. Neither the browser's native restoration nor
+ * and scrolls), while overlay/detail pages scroll inside their own
+ * `.page-shell__scroll`. Neither the browser's native restoration nor
  * react-router's window-only <ScrollRestoration> covers both — and overlay
  * pages are keyed by pathname in AnimatePresence, so they remount and reset to
  * the top on every navigation, losing your place when you hit Back.

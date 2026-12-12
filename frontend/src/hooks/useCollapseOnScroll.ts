@@ -27,7 +27,7 @@ export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled 
     }
 
     // What is scrolling: the window on the main tabs, an overlay page
-    // (PageShell's .page-shell) while one is open.
+    // (PageShell's .page-shell__scroll) while one is open.
     let source: Element | null = null;
     let lastSource: Element | null = null;
     let lastY: number | null = window.scrollY;
@@ -45,8 +45,8 @@ export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled 
 
     const update = () => {
       frame = 0;
-      // The overlay scroll lock (PageShell) pins <body> and later jumps the
-      // window back to where it was. Neither is the user scrolling.
+      // Under an open overlay the window is locked; nothing the user does
+      // scrolls it.
       if (!source && document.documentElement.classList.contains("modal-open")) {
         lastY = null;
         return;
@@ -80,7 +80,7 @@ export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled 
     const onScroll = (e: Event) => {
       const t = e.target;
       if (t instanceof Element) {
-        if (!t.classList.contains("page-shell")) return;
+        if (!t.classList.contains("page-shell__scroll")) return;
         source = t;
       } else source = null;
       if (!frame) frame = requestAnimationFrame(update);

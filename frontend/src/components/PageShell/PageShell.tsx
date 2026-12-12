@@ -129,9 +129,23 @@ const FADE_MS = GROW_MS * 0.7;
 const FADE_START_MS = GROW_MS - FADE_MS;
 const GROW_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 const SHEET_RADIUS = 14;
-// Clips the sheet (bounds s) to the button's rect b, so it never shows past the wipe.
-const clipTo = (b: DOMRect, s: DOMRect, radius: string) =>
-  `inset(${b.top - s.top}px ${s.right - b.right}px ${s.bottom - b.bottom}px ${b.left - s.left}px round ${radius})`;
+// Clips the sheet (on screen at s, drawn at scale k) to the rect b, so it
+// never shows past the wipe. clip-path works in the sheet's unscaled pixels.
+const clipTo = (b: DOMRect, s: DOMRect, radius: string, k = 1) =>
+  `inset(${(b.top - s.top) / k}px ${(s.right - b.right) / k}px ${(s.bottom - b.bottom) / k}px ${(b.left - s.left) / k}px round ${radius})`;
+// Pulling a grown sheet down plays part of the close as it follows the finger:
+// by PULL_SPAN of the screen's height it has shrunk by PULL_SHRINK and moved
+// that share of the way across to the button.
+const PULL_SPAN = 0.6;
+const PULL_SHRINK = 0.3;
+const PULL_RADIUS = 24;
+// How far toward the button's purple the sheet has turned at full pull.
+const PULL_TINT = 0.7;
+const pullRadii = (p: number, k = 1) => {
+  const top = (SHEET_RADIUS + PULL_RADIUS * p) * k;
+  const bottom = PULL_RADIUS * p * k;
+  return `${top}px ${top}px ${bottom}px ${bottom}px`;
+};
 
 // Body scroll lock is refcounted across PageShell instances. During an
 // overlay→overlay navigation, framer-motion's AnimatePresence keeps the
@@ -140,13 +154,11 @@ const clipTo = (b: DOMRect, s: DOMRect, radius: string) =>
 // lock while the incoming page still needs it. Counting open shells and only
 // releasing on the last close keeps the lock correct.
 //
-// "Lock & preserve": rather than saving the home scroll offset and re-applying
-// it on close (race-prone — the save runs on scroll events that may not have
-// fired before navigation), we pin the page exactly where it is. overflow:hidden
-// alone doesn't stop iOS Safari from touch-scrolling the document behind a
-// fixed overlay, so we set position:fixed at the current offset — the page
-// physically can't move. On release we unpin and jump straight back, so the
-// home page is exactly where it was, with nothing to re-apply.
+// The page stays where it is underneath (overflow: hidden), and the overlay is
+// placed at the current scroll offset rather than pinned with position: fixed.
+// iOS 26 Safari never draws fixed content below its bottom toolbar, so a fixed
+// overlay (or a page pinned fixed to lock it) stops at the toolbar's top edge
+// with a solid band beneath; document content scrolls on under it.
 let scrollLockCount = 0;
 let lockedScrollY = 0;
 const acquireScrollLock = () => {
@@ -154,11 +166,7 @@ const acquireScrollLock = () => {
     lockedScrollY = window.scrollY;
     document.documentElement.classList.add("modal-open");
     document.body.classList.add("modal-open");
-    document.body.style.position = "fixed";
-    document.body.style.top = `-${lockedScrollY}px`;
-    document.body.style.left = "0";
-    document.body.style.right = "0";
-    document.body.style.width = "100%";
+    document.documentElement.style.setProperty("--lock-y", `${lockedScrollY}px`);
   }
   scrollLockCount += 1;
 };
@@ -167,14 +175,7 @@ const releaseScrollLock = () => {
   if (scrollLockCount === 0) {
     document.documentElement.classList.remove("modal-open");
     document.body.classList.remove("modal-open");
-    document.body.style.position = "";
-    document.body.style.top = "";
-    document.body.style.left = "";
-    document.body.style.right = "";
-    document.body.style.width = "";
-    // Setting position:fixed reset the document scroll; jump back to where we
-    // were so the page is exactly as the user left it.
-    window.scrollTo(0, lockedScrollY);
+    document.documentElement.style.removeProperty("--lock-y");
   }
 };
 
@@ -215,6 +216,7 @@ const PageShell: React.FC<PageShellProps> = ({
   const resolvedBackLabel =
     backLabel ?? (prevTitle && prevTitle.length <= 9 ? `‹ ${prevTitle}` : prevTitle ? "‹ Back" : "← Back");
   const shellRef = React.useRef<HTMLDivElement>(null);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
   const scrimRef = React.useRef<HTMLDivElement>(null);
   const [reducedMotion] = React.useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -233,6 +235,17 @@ const PageShell: React.FC<PageShellProps> = ({
   const endOpen = () => {
     if (!closingRef.current) setFx(null);
   };
+
+  // iOS 26 Safari settles on whether to draw page content under its bottom
+  // toolbar while a sheet slides up, and with the sheet still off screen it
+  // finds the app's nav bar (fixed, at the bottom) and paints a solid band there
+  // until something else makes it look again. Sheets that grow from the "+"
+  // cover the nav from their first frame, and need it laid out to grow from.
+  React.useLayoutEffect(() => {
+    if (!isSheet || growing || closing) return;
+    document.body.classList.add("sheet-sliding");
+    return () => document.body.classList.remove("sheet-sliding");
+  }, [isSheet, growing, closing]);
 
   // Grow from the launch button: a solid copy of the button grows from its
   // spot to the sheet's size and fades as it goes, so the form shows through
@@ -371,20 +384,23 @@ const PageShell: React.FC<PageShellProps> = ({
     const s = el.getBoundingClientRect();
     const b = fx.rect;
     const r = Math.min(fx.radius, b.width / 2, b.height / 2);
+    // A pull down may have already shrunk it part way; carry on from there.
+    const k = s.width / (el.offsetWidth || s.width);
+    const p = pull.get();
     document.body.classList.add("sheet-expanding");
     const all: (Animation | undefined)[] = [
       ghost.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-in-out", fill: "both" }),
       el.animate(
         [
-          { clipPath: clipTo(s, s, `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px`) },
-          { clipPath: clipTo(b, s, `${r}px ${r}px ${r}px ${r}px`), opacity: 0 },
+          { clipPath: clipTo(s, s, pullRadii(p), k) },
+          { clipPath: clipTo(b, s, `${r / k}px ${r / k}px ${r / k}px ${r / k}px`, k), opacity: 0 },
         ],
         { duration: GROW_MS, easing: GROW_EASE, fill: "forwards" }
       ),
     ];
     const shrink = ghost.animate(
       [
-        { ...box(s), borderRadius: `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px` },
+        { ...box(s), borderRadius: pullRadii(p, k) },
         { ...box(b), borderRadius: `${r}px ${r}px ${r}px ${r}px` },
       ],
       { duration: GROW_MS, easing: GROW_EASE, fill: "both" }
@@ -451,7 +467,7 @@ const PageShell: React.FC<PageShellProps> = ({
   // pages remount on every navigation, so without this they always reset to
   // the top. The .page-shell root is the scroll container (the inner content
   // just grows).
-  useScrollRestoration(shellRef, { freezeKey: true });
+  useScrollRestoration(scrollRef, { freezeKey: true });
 
   // Lock body scroll while the overlay is open (refcounted — see above).
   React.useEffect(() => {
@@ -465,7 +481,30 @@ const PageShell: React.FC<PageShellProps> = ({
   // Push pages have no swipe of ours: iOS's own edge swipe goes Back, in Safari
   // and the home-screen app, and running both slid the page out twice.
   const offset = useMotionValue(0);
-  useSwipeDownToClose(shellRef, offset, onClose, isSheet, ".page-shell__header", !growing);
+  useSwipeDownToClose(scrollRef, offset, onClose, isSheet, ".page-shell__header", !growing);
+  const pull = useTransform(offset, (v) => (growing ? Math.min(1, Math.max(0, v / (H() * PULL_SPAN))) : 0));
+  const pullScale = useTransform(pull, (p) => 1 - PULL_SHRINK * p);
+  const pullRadius = useTransform(pull, (p) => pullRadii(p));
+  // Measured once per pull: where the button is doesn't change mid-drag.
+  const pullTarget = React.useRef<number | null>(null);
+  const tintRef = React.useRef<HTMLDivElement>(null);
+  const pullTint = useTransform(pull, (p) => PULL_TINT * p);
+  const pullX = useTransform(pull, (p) => {
+    if (p === 0) {
+      pullTarget.current = null;
+      return 0;
+    }
+    if (pullTarget.current === null) {
+      const launcher = findLauncher();
+      const t = launcher?.getBoundingClientRect();
+      pullTarget.current = t ? t.left + t.width / 2 - W() / 2 : 0;
+      if (launcher && tintRef.current) {
+        const bg = readLaunchOrigin(launcher).background;
+        tintRef.current.style.background = `linear-gradient(${bg}, ${bg}), var(--background)`;
+      }
+    }
+    return pullTarget.current * PULL_SHRINK * p;
+  });
   // Dim what's underneath, fading out as the page is dragged away.
   const scrimOpacity = useTransform(offset, (v) => {
     const span = isSheet ? H() : W();
@@ -482,9 +521,14 @@ const PageShell: React.FC<PageShellProps> = ({
   React.useEffect(() => {
     const vv = window.visualViewport;
     const el = shellRef.current;
-    if (!vv || !el) return;
+    const scroller = scrollRef.current;
+    if (!vv || !el || !scroller) return;
     const sync = () => {
       const shrunk = vv.height < window.innerHeight - 1;
+      // iOS scrolls the locked page to bring a focused field into view and
+      // leaves it there when the keyboard closes, which would carry the overlay
+      // (placed on the page, not fixed) off screen with it.
+      if (!shrunk && window.scrollY !== lockedScrollY) window.scrollTo(0, lockedScrollY);
       el.style.top = shrunk ? `${vv.offsetTop}px` : "";
       el.style.height = shrunk ? `${vv.height}px` : "";
       el.style.bottom = shrunk ? "auto" : "";
@@ -498,7 +542,7 @@ const PageShell: React.FC<PageShellProps> = ({
       const bar = el.querySelector<HTMLElement>(".form-actions-form");
       if (!field || !bar || !el.contains(field) || !field.matches("input, textarea")) return;
       const overlap = field.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 12;
-      if (overlap > 0) el.scrollBy({ top: overlap, behavior: "smooth" });
+      if (overlap > 0) scroller.scrollBy({ top: overlap, behavior: "smooth" });
     };
     let focusTimer: number | undefined;
     const onFocusIn = () => {
@@ -513,12 +557,14 @@ const PageShell: React.FC<PageShellProps> = ({
     sync();
     vv.addEventListener("resize", onResize);
     vv.addEventListener("scroll", sync);
+    window.addEventListener("scroll", sync);
     el.addEventListener("focusin", onFocusIn);
     return () => {
       document.body.classList.remove("keyboard-open");
       window.clearTimeout(focusTimer);
       vv.removeEventListener("resize", onResize);
       vv.removeEventListener("scroll", sync);
+      window.removeEventListener("scroll", sync);
       el.removeEventListener("focusin", onFocusIn);
     };
   }, []);
@@ -585,10 +631,15 @@ const PageShell: React.FC<PageShellProps> = ({
       custom={openedBy}
       style={{
         ...(isSheet ? { y: offset } : { x: offset }),
+        ...(growing
+          ? { x: pullX, scale: pullScale, originY: 0, borderRadius: pullRadius }
+          : {}),
         ...(backdropTint ? ({ "--backdrop-tint": backdropTint } as React.CSSProperties) : {}),
       }}
     >
-      {isSheet && <div className="page-shell__grabber" aria-hidden="true" />}
+      {growing && (
+        <motion.div ref={tintRef} className="page-shell__pull-tint" style={{ opacity: pullTint }} aria-hidden="true" />
+      )}
       {backdropImage && (
         <div className="page-shell__backdrop" aria-hidden="true">
           <div
@@ -598,6 +649,8 @@ const PageShell: React.FC<PageShellProps> = ({
           <div className="page-shell__backdrop-overlay" />
         </div>
       )}
+      <div ref={scrollRef} className="page-shell__scroll">
+      {isSheet && <div className="page-shell__grabber" aria-hidden="true" />}
       <div className="page-shell__header">
         <button
           className="btn btn-secondary page-shell__back"
@@ -633,6 +686,7 @@ const PageShell: React.FC<PageShellProps> = ({
         ) : (
           children
         )}
+      </div>
       </div>
     </motion.div>
     </motion.div>

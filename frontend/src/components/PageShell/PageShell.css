@@ -4,17 +4,26 @@
 /* ===================== */
 
 .page-shell {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
   background: var(--surface);
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
   z-index: 100;
   color: var(--foreground);
   will-change: transform, opacity;
+}
+
+/* The page scrolls inside the shell rather than the shell scrolling, so things
+   pinned to the shell (the sheet's Cancel/Save bar, the pull tint) stay put.
+   Left unpositioned so they resolve against the shell, not this. */
+.page-shell__scroll {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   touch-action: pan-y;
 }
 
@@ -227,10 +236,31 @@
 /* Each overlay page sits in its own layer: a scrim dimming whatever is
    underneath, then the page. PageShell animates the layer's z-index so the
    right page covers the other during a transition. */
+/* Absolute at the scroll offset the lock froze (see PageShell.tsx), not fixed:
+   iOS 26 Safari won't draw fixed content under its bottom toolbar. --below
+   carries the overlay that far past the bottom of the viewport so it shows
+   through the toolbar like page content; pages pad their scroll end by it. */
 .page-layer {
-  position: fixed;
-  inset: 0;
+  --below: 120px;
+  position: absolute;
+  top: var(--lock-y, 0px);
+  left: 0;
+  right: 0;
+  height: calc(100svh + var(--below));
   z-index: 100;
+}
+@media (min-width: 640px) {
+  .page-layer {
+    --below: 0px;
+  }
+}
+/* The keyboard sizes the shell to the visible area (PageShell.tsx). */
+body.keyboard-open .page-layer {
+  --below: 0px;
+}
+
+.page-shell__content {
+  padding-bottom: var(--below);
 }
 
 .page-layer__scrim {
@@ -254,7 +284,6 @@
   top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
   border-radius: 14px 14px 0 0;
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.4);
-  overscroll-behavior: contain;
 }
 
 /* The sheet already clears the status bar, so its header drops the inset. */
@@ -312,7 +341,7 @@
     z-index: 200;
   }
   .page-shell--push .page-shell__content {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px) + var(--below));
   }
 }
 
@@ -353,4 +382,47 @@
 body.sheet-expanding .nav-fab,
 body.sheet-expanding .nav-fab-desktop {
   visibility: hidden;
+}
+
+/* Turns the sheet toward the launch button's purple as it's pulled down.
+   Fixed inside the transformed sheet, so it covers the sheet's box rather than
+   scrolling with the form. */
+.page-shell__pull-tint {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
+
+/* The sheet's Cancel/Save bar can't be sticky to the screen's bottom: Safari
+   treats a bar stuck there as the page's footer and stops drawing at the
+   toolbar again. Fixed inside the shell (its will-change makes it the
+   containing block) pins it to the sheet instead, lifted by --below to the
+   visible bottom. */
+.page-shell--sheet .form-actions-form {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--below) + 2rem + env(safe-area-inset-bottom, 0px));
+  width: auto;
+  margin: 0;
+}
+.page-shell--sheet .page-shell__content {
+  padding-bottom: calc(var(--below) + 6rem + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 639px) {
+  .page-shell--sheet .form-actions-form {
+    bottom: calc(var(--below) + 1rem + env(safe-area-inset-bottom, 0px));
+  }
+  .page-shell--sheet .page-shell__content {
+    padding-bottom: calc(var(--below) + 5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+
+@media (max-width: 639px) {
+  body.sheet-sliding .nav-bar { visibility: hidden; }
 }
