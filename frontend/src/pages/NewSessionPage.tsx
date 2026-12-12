@@ -7,10 +7,12 @@ import FormActions from "../components/FormActions/FormActions";
 import {
   fetchPlayers,
   fetchPlayerGameCounts,
+  peekPlayerPool,
   addPlayer,
   addSession,
 } from "../services/dataService";
 import type { Player } from "../types";
+import "../styles/skeleton.css";
 import "./NewSessionPage.css";
 
 const NewSessionPage: React.FC = () => {
@@ -18,8 +20,10 @@ const NewSessionPage: React.FC = () => {
   const { setActiveSession, reloadSessions } = useSession();
 
   const [name, setName] = useState("");
-  const [pool, setPool] = useState<Player[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [initialPool] = useState(peekPlayerPool);
+  const [loaded, setLoaded] = useState(initialPool !== null);
+  const [pool, setPool] = useState<Player[]>(initialPool?.players ?? []);
+  const [counts, setCounts] = useState<Record<string, number>>(initialPool?.counts ?? {});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [newPlayers, setNewPlayers] = useState<string[]>([]);
   const [newName, setNewName] = useState("");
@@ -30,6 +34,7 @@ const NewSessionPage: React.FC = () => {
 
   // Load the player pool + how many games each has played (for sorting).
   useEffect(() => {
+    if (initialPool) return;
     let cancelled = false;
     (async () => {
       const [players, gameCounts] = await Promise.all([
@@ -39,11 +44,12 @@ const NewSessionPage: React.FC = () => {
       if (cancelled) return;
       setPool(players);
       setCounts(gameCounts);
+      setLoaded(true);
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialPool]);
 
   // Most-played first, then alphabetical.
   const sortedPool = useMemo(
@@ -162,6 +168,14 @@ const NewSessionPage: React.FC = () => {
                   <span className="player-pick__check" aria-hidden="true">✓</span>
                 </button>
               ))}
+
+              {!loaded &&
+                Array.from({ length: 6 }, (_, i) => (
+                  <div key={`loading-${i}`} className="player-pick player-pick--loading" aria-hidden="true">
+                    <span className="skeleton skeleton-bar player-pick__skel-name" />
+                    <span className="skeleton skeleton-bar player-pick__skel-meta" />
+                  </div>
+                ))}
 
               {sortedPool.map((p) => {
                 const isSel = selected.has(p.id);
