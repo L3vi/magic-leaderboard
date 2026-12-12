@@ -3,6 +3,7 @@ import {
   useCommanderArtStateWithPreference,
   useCommanderFullImageWithPreference
 } from "../../hooks/useCommanderArt";
+import { useRetryingImage } from "../../hooks/useRetryingImage";
 import "../../styles/skeleton.css";
 import "./PartnerCommanderDisplay.css";
 
@@ -43,7 +44,8 @@ const CommanderThumb: React.FC<CommanderThumbProps> = ({
 }) => {
   const imgRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
-  const [errored, setErrored] = useState(false);
+  const image = useRetryingImage(url);
+  const errored = image.failed;
 
   // A cached image can finish loading before React attaches onLoad (e.g. when a
   // tab switch remounts this), so onLoad never fires; sync from .complete to
@@ -54,8 +56,7 @@ const CommanderThumb: React.FC<CommanderThumbProps> = ({
     if (img && img.complete && img.naturalWidth > 0) {
       setLoaded(true);
     }
-    setErrored(false);
-  }, [url]);
+  }, [image.src]);
 
   // Genuinely no art (resolved empty, nothing ever loaded) or a failed first
   // load → the question-mark placeholder.
@@ -68,14 +69,16 @@ const CommanderThumb: React.FC<CommanderThumbProps> = ({
       {url && (
         <img
           ref={imgRef}
-          src={url}
+          src={image.src}
           alt={name}
           title={name}
           className={`partner-commander-img ${imgClassName}`}
           style={{ cursor: clickable ? "pointer" : undefined, opacity: loaded ? 1 : 0 }}
           onClick={onClick}
-          onLoad={() => { setLoaded(true); setErrored(false); }}
-          onError={() => setErrored(true)}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => { setLoaded(true); image.onLoad(); }}
+          onError={image.onError}
         />
       )}
       {!loaded && !errored && (

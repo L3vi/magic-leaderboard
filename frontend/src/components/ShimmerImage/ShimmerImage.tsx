@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useRetryingImage } from "../../hooks/useRetryingImage";
 import "../../styles/skeleton.css";
 import "./ShimmerImage.css";
 
@@ -40,7 +41,8 @@ const ShimmerImage: React.FC<ShimmerImageProps> = ({
 }) => {
   const imgRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
-  const [errored, setErrored] = useState(false);
+  const image = useRetryingImage(src);
+  const errored = image.failed;
 
   // Cover cached images whose onLoad fires before React attaches (remount), and
   // clear any prior error for the new src — but keep `loaded` so the current
@@ -50,8 +52,7 @@ const ShimmerImage: React.FC<ShimmerImageProps> = ({
     if (img && img.complete && img.naturalWidth > 0) {
       setLoaded(true);
     }
-    setErrored(false);
-  }, [src]);
+  }, [image.src]);
 
   // Genuinely no image (resolved empty, nothing ever loaded) or a failed first
   // load → the caller's fallback.
@@ -64,14 +65,16 @@ const ShimmerImage: React.FC<ShimmerImageProps> = ({
       {src && (
         <img
           ref={imgRef}
-          src={src}
+          src={image.src}
           alt={alt}
           title={title}
           className={`shimmer-image ${loaded ? "is-loaded" : ""} ${className}`}
           style={style}
           onClick={onClick}
-          onLoad={() => { setLoaded(true); setErrored(false); }}
-          onError={() => setErrored(true)}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => { setLoaded(true); image.onLoad(); }}
+          onError={image.onError}
         />
       )}
       {!loaded && !errored && <div className="shimmer-image-overlay skeleton" aria-hidden="true" />}

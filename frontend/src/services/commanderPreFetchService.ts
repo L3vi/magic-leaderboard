@@ -9,8 +9,7 @@
  * request, each carrying image_uris + color_identity. A whole season's ~75
  * unique commanders collapses into 1–2 requests instead of ~150.
  *
- * Fallback path: names Scryfall can't match exactly (e.g. "A // B" MDFC names,
- * or user typos) come back in `not_found`; those few are resolved one at a time
+ * Fallback path: names Scryfall can't match exactly (e.g. user typos) come back in `not_found`; those few are resolved one at a time
  * via the fuzzy /cards/named endpoint, which also returns art + colors together.
  *
  * Every request funnels through scryfallFetch, so pacing/retry is handled centrally.
@@ -39,6 +38,12 @@ function extractArt(card: any): CardImageCache {
   const uris = card?.image_uris || card?.card_faces?.[0]?.image_uris;
   if (!uris) return { art: "", full: "" };
   return { art: uris.art_crop || "", full: uris.normal || uris.large || "" };
+}
+
+// /cards/collection matches "A // B" double-faced names as not_found, which
+// pushed them onto the slow serialized fuzzy fallback. The front face matches.
+function frontFace(name: string): string {
+  return name.split(" // ")[0].trim();
 }
 
 /** Collect unique, cleaned commander names across all games. */
@@ -124,7 +129,10 @@ async function runPreFetch(toFetch: string[], onProgress?: () => void): Promise<
     const chunk = toFetch.slice(i, i + COLLECTION_CHUNK);
     // Map lowercased name -> the exact string we'll cache under (what lookups use).
     const requestedByLower = new Map<string, string>();
-    chunk.forEach((name) => requestedByLower.set(name.toLowerCase(), name));
+    chunk.forEach((name) => {
+      requestedByLower.set(name.toLowerCase(), name);
+      requestedByLower.set(frontFace(name).toLowerCase(), name);
+    });
 
     const imageBatch: Record<string, CardImageCache> = {};
     const colorBatch: Record<string, string[]> = {};
@@ -133,7 +141,7 @@ async function runPreFetch(toFetch: string[], onProgress?: () => void): Promise<
       const response = await scryfallFetch("https://api.scryfall.com/cards/collection", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifiers: chunk.map((name) => ({ name })) }),
+        body: JSON.stringify({ identifiers: chunk.map((name) => ({ name: frontFace(name) })) }),
       });
       if (!response.ok) {
         throw new Error(`Scryfall collection responded ${response.status}`);

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Player } from "./PlayerRow";
 import { useCommanderArt, useCommanderFullImage, useCommanderArtWithPreference, useCommanderFullImageWithPreference } from "../../hooks/useCommanderArt";
 import { useCommanderColors } from "../../hooks/useCommanderColors";
+import { useRetryingImage } from "../../hooks/useRetryingImage";
 import PartnerCommanderDisplay from "../PartnerCommanderDisplay/PartnerCommanderDisplay";
 import CardModal from "../CardModal/CardModal";
 import { formatPlayTime } from "../../utils/formatTime";
@@ -274,6 +275,7 @@ function CommanderHighlightCard({ title, commander, meta, onCardClick, playerId,
   // primary commander's art here, for the single-commander branch.
   const primaryArt = useCommanderArtWithPreference(commanderArray[0] || "", playerId);
   const primaryFull = useCommanderFullImageWithPreference(commanderArray[0] || "", playerId);
+  const primaryImage = useRetryingImage(primaryArt);
   const commanderName = commanderArray.join(" + ");
 
   return (
@@ -291,9 +293,11 @@ function CommanderHighlightCard({ title, commander, meta, onCardClick, playerId,
           />
         ) : (
           // Single commander display
-          primaryArt && (
+          primaryArt && !primaryImage.failed && (
             <img
-              src={primaryArt}
+              src={primaryImage.src}
+              onError={primaryImage.onError}
+              onLoad={primaryImage.onLoad}
               alt={commanderArray[0]}
               className="commander-thumbnail"
               style={{ cursor: "pointer" }}
