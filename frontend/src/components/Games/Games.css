@@ -190,3 +190,23 @@
     gap: 0.75rem;
   }
 }
+
+/* Wide screens: two games per row, since a row holds only a few small
+   pictures. A half-width card fits five, so bigger games wrap. The loading
+   shimmer keeps the same 2x2 shape. */
+@media (min-width: 1024px) {
+  .game-history-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .game-history[aria-busy="true"] .game-history-list {
+    display: grid;
+    grid-auto-rows: 1fr;
+  }
+  .game-history-list .game-row-players {
+    flex-wrap: wrap;
+  }
+  .game-history-empty {
+    grid-column: 1 / -1;
+  }
+}

@@ -94,10 +94,12 @@
   }
 }
 
+/* Inside the panel's corner: pinned to the overlay, it floated off in the
+   screen's corner on wide screens. */
 .card-modal-close {
   position: absolute;
-  top: calc(50% - 330px);
-  right: 2rem;
+  top: 0.75rem;
+  right: 0.75rem;
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 50%;

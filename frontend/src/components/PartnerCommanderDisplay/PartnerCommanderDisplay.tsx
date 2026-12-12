@@ -72,7 +72,7 @@ const CommanderThumb: React.FC<CommanderThumbProps> = ({
           alt={name}
           title={name}
           className={`partner-commander-img ${imgClassName}`}
-          style={{ cursor: clickable ? "pointer" : "default", opacity: loaded ? 1 : 0 }}
+          style={{ cursor: clickable ? "pointer" : undefined, opacity: loaded ? 1 : 0 }}
           onClick={onClick}
           onLoad={() => { setLoaded(true); setErrored(false); }}
           onError={() => setErrored(true)}

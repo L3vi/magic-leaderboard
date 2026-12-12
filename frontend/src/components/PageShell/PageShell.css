@@ -200,6 +200,18 @@
   margin: 0 auto;
 }
 
+/* Wide screens: detail pages use the same centered column as the Stats tab
+   instead of stretching edge to edge; the header's buttons line up with it. */
+@media (min-width: 1024px) {
+  .page-shell--push .page-shell__content--flush {
+    max-width: var(--desktop-content-max-width);
+    margin: 0 auto;
+  }
+  .page-shell--push .page-shell__header {
+    padding-inline: max(1.5rem, calc((100% - var(--desktop-content-max-width)) / 2 + 2rem));
+  }
+}
+
 /* Loading / error states */
 .loading,
 .error {

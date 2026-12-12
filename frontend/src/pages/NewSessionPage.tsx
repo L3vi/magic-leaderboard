@@ -111,6 +111,13 @@ const NewSessionPage: React.FC = () => {
     }
   };
 
+  // autoFocus would scroll the page behind to reach the field while the sheet
+  // is still sliding up from below the screen.
+  const nameRef = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <PageShell presentation="sheet" title="New Season" onClose={close}>
         <div className="session-form">
@@ -121,7 +128,7 @@ const NewSessionPage: React.FC = () => {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Summer 2026"
-              autoFocus
+              ref={nameRef}
             />
           </label>
 

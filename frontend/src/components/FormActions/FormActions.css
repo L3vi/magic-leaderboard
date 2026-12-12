@@ -107,8 +107,11 @@
 
 /* Desktop Overrides */
 @media (min-width: 640px) {
-  .form-actions-form {
-    justify-content: flex-end;
+  .form-actions-form,
+  .form-actions-modal {
+    justify-content: space-between;
+    padding-left: 2rem;
+    padding-right: 2rem;
   }
 
   .form-actions .btn-primary {
@@ -125,9 +128,15 @@
 /* Wide screens show forms in a centered 720px sheet, so a viewport-wide bar
    would put Save past the sheet's edge, under the dimmed page. */
 @media (min-width: 768px) {
+  /* Same width as the sheets, so the commander art popup's Cancel and Save
+     sit under it instead of in the screen's corners. */
+  .form-actions-modal {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
   .page-shell--sheet .form-actions-form {
     width: auto;
     margin-left: 0;
-    padding-right: 0;
   }
 }

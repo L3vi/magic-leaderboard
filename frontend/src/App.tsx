@@ -176,6 +176,31 @@ function MainLayout() {
   );
 }
 
+function underlayPath(location: ReturnType<typeof useLocation>): string | null {
+  const m = location.pathname.match(/^\/edit-game\/([^/]+)$/);
+  const fromDetails = !!(location.state as { fromDetails?: boolean } | null)?.fromDetails;
+  return m && fromDetails ? `/games/${m[1]}` : null;
+}
+
+function OverlayRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
+  return (
+    <Routes location={location}>
+      <Route path="/players/:playerName/commanders" element={<PlayerCommandersPage />} />
+      <Route path="/players/:playerName" element={<PlayerDetailsPage />} />
+      <Route path="/games/:gameId" element={<GameDetailsPage />} />
+      <Route path="/stats/colors/:color" element={<ColorStatsPage />} />
+      <Route path="/stats/combos" element={<AllCombinationsPage />} />
+      <Route path="/stats/combos/:comboKey" element={<ComboStatsPage />} />
+      <Route path="/stats/tiers/:tier" element={<ComboStatsPage />} />
+      <Route path="/stats/commanders/:commanderKey" element={<CommanderStatsPage />} />
+      <Route path="/new-game" element={<NewGamePage />} />
+      <Route path="/new-session" element={<NewSessionPage />} />
+      <Route path="/manage-season" element={<ManageSeasonPage />} />
+      <Route path="/edit-game/:gameId" element={<EditGamePage />} />
+    </Routes>
+  );
+}
+
 function AnimatedRoutes() {
   const location = useLocation();
   
@@ -191,6 +216,14 @@ function AnimatedRoutes() {
                        location.pathname === '/manage-season' ||
                        location.pathname.startsWith('/edit-game/');
   
+  // Edit Game opened from a game's details is a sheet over that page, so the
+  // details stay mounted underneath instead of leaving as the sheet arrives
+  // (on desktop the sheet is narrower, and the page behind it vanished).
+  const underlay = underlayPath(location);
+  // Its own key, so a reload straight onto the sheet doesn't share the sheet's
+  // saved scroll offset.
+  const baseLocation = underlay ? { ...location, pathname: underlay, key: `${location.key}:under` } : location;
+
   const navType = useNavigationType();
   const prevPathRef = React.useRef(location.pathname);
   const transition = React.useMemo<OverlayTransition>(
@@ -217,21 +250,15 @@ function AnimatedRoutes() {
       {/* Detail pages overlay on top */}
       <AnimatePresence initial={false} custom={transition}>
         {isDetailPage && (
+          <motion.div key={baseLocation.pathname}>
+            <OverlayRoutes location={baseLocation} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence initial={false} custom={transition}>
+        {underlay && (
           <motion.div key={location.pathname}>
-            <Routes location={location}>
-              <Route path="/players/:playerName/commanders" element={<PlayerCommandersPage />} />
-              <Route path="/players/:playerName" element={<PlayerDetailsPage />} />
-              <Route path="/games/:gameId" element={<GameDetailsPage />} />
-              <Route path="/stats/colors/:color" element={<ColorStatsPage />} />
-              <Route path="/stats/combos" element={<AllCombinationsPage />} />
-              <Route path="/stats/combos/:comboKey" element={<ComboStatsPage />} />
-              <Route path="/stats/tiers/:tier" element={<ComboStatsPage />} />
-              <Route path="/stats/commanders/:commanderKey" element={<CommanderStatsPage />} />
-              <Route path="/new-game" element={<NewGamePage />} />
-              <Route path="/new-session" element={<NewSessionPage />} />
-              <Route path="/manage-season" element={<ManageSeasonPage />} />
-              <Route path="/edit-game/:gameId" element={<EditGamePage />} />
-            </Routes>
+            <OverlayRoutes location={location} />
           </motion.div>
         )}
       </AnimatePresence>

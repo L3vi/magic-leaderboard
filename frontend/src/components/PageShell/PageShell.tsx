@@ -475,7 +475,11 @@ const PageShell: React.FC<PageShellProps> = ({
     return releaseScrollLock;
   }, []);
 
-  useEscapeKey(onClose);
+  // A page can stay mounted under a sheet; only the top one closes.
+  useEscapeKey(() => {
+    const shells = document.querySelectorAll(".page-shell");
+    if (shells[shells.length - 1] === shellRef.current) onClose();
+  });
 
   // Sheet: pull down to close; the sheet follows the finger through `offset`.
   // Push pages have no swipe of ours: iOS's own edge swipe goes Back, in Safari
