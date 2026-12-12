@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import {
   useFloating,
@@ -52,6 +52,38 @@ type PendingArt = { commander: string; variant: CardVariant };
 
 // Player ids for names typed into "+ Add new player…", before the player is
 // created on save. Never written to Firestore.
+// With the keyboard up, iOS hands a swipe that starts at a scroll box's top or
+// bottom edge to the page/visual viewport instead, and the whole gesture stays
+// there, so the menu looks unscrollable on a phone (the Simulator doesn't show
+// it). Keeping the list a pixel off either edge when a touch starts means the
+// swipe always lands on the list; a swipe it can't use is cancelled rather
+// than passed on to the page behind.
+function keepTouchScrollInList(el: HTMLElement) {
+  let lastY = 0;
+  const onTouchStart = (e: TouchEvent) => {
+    lastY = e.touches[0].clientY;
+    const max = el.scrollHeight - el.clientHeight;
+    if (max <= 0) return;
+    if (el.scrollTop <= 0) el.scrollTop = 1;
+    else if (el.scrollTop >= max) el.scrollTop = max - 1;
+  };
+  const onTouchMove = (e: TouchEvent) => {
+    const y = e.touches[0].clientY;
+    const dy = y - lastY;
+    lastY = y;
+    const max = el.scrollHeight - el.clientHeight;
+    const atTop = el.scrollTop <= 0 && dy > 0;
+    const atBottom = el.scrollTop >= max && dy < 0;
+    if (max <= 0 || atTop || atBottom) e.preventDefault();
+  };
+  el.addEventListener('touchstart', onTouchStart, { passive: true });
+  el.addEventListener('touchmove', onTouchMove, { passive: false });
+  return () => {
+    el.removeEventListener('touchstart', onTouchStart);
+    el.removeEventListener('touchmove', onTouchMove);
+  };
+}
+
 const NEW_PLAYER_PREFIX = "__new__:";
 const isUnsavedPlayer = (id?: string) => !id || id === "__add__" || id.startsWith(NEW_PLAYER_PREFIX);
 
@@ -63,6 +95,7 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
   const [lastPlayedCommander, setLastPlayedCommander] = useState<string | null>(null);
   const [previousCommanders, setPreviousCommanders] = useState<{ name: string; partnerCommander?: string }[]>([]);
   const [hasStartedTyping, setHasStartedTyping] = useState(false);
+  const listTouchCleanup = useRef<(() => void) | null>(null);
   // True once a search has come back empty, so we can show "No commanders
   // found" instead of an invisible, frozen-looking field.
   const [noResults, setNoResults] = useState(false);
@@ -150,6 +183,12 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
       }),
     ],
   });
+
+  const setListRef = useCallback((el: HTMLUListElement | null) => {
+    refs.setFloating(el);
+    listTouchCleanup.current?.();
+    listTouchCleanup.current = el ? keepTouchScrollInList(el) : null;
+  }, [refs]);
 
   // Track the visual viewport so the middleware above can exclude the keyboard.
   useEffect(() => {
@@ -483,7 +522,7 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
           <FloatingPortal>
             <ul
               className="autocomplete-dropdown"
-              ref={refs.setFloating}
+              ref={setListRef}
               style={{
                 ...floatingStyles,
                 margin: 0,
