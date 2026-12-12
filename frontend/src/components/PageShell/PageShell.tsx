@@ -124,6 +124,9 @@ const box = (x: DOMRect) => ({
 });
 const GROW_MS = 380;
 const REVEAL_MS = 160;
+// Opening: the form starts showing through the wipe a third of the way in.
+const REVEAL_START_MS = GROW_MS * 0.35;
+const REVEAL_OVERLAP_MS = GROW_MS * 0.75;
 const GROW_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 const SHEET_RADIUS = 14;
 
@@ -229,8 +232,8 @@ const PageShell: React.FC<PageShellProps> = ({
   };
 
   // Grow from the launch button: a solid copy of the button grows from its
-  // spot to the sheet's size with the sheet hidden beneath it, then fades away
-  // to reveal the form. Runs before paint so the sheet never flashes.
+  // spot to the sheet's size and fades as it goes, so the form shows through
+  // before it lands. Runs before paint so the sheet never flashes.
   const ghostRef = React.useRef<HTMLDivElement>(null);
   const chipRef = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
@@ -251,16 +254,26 @@ const PageShell: React.FC<PageShellProps> = ({
       ],
       { duration: GROW_MS, easing: GROW_EASE, fill: "forwards" }
     );
-    const hideSheet = el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: GROW_MS });
+    // The sheet grows inside the same shape as the wipe, so the form can show
+    // through it partway through without spilling past its edges.
+    const inset = (t: number, rt: number, bt: number, l: number, rad: string) =>
+      `inset(${t}px ${rt}px ${bt}px ${l}px round ${rad})`;
+    const hideSheet = el.animate(
+      [
+        { clipPath: inset(b.top - s.top, s.right - b.right, s.bottom - b.bottom, b.left - s.left, `${r}px ${r}px ${r}px ${r}px`) },
+        { clipPath: inset(0, 0, 0, 0, `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px`) },
+      ],
+      { duration: GROW_MS, easing: GROW_EASE }
+    );
     const scrim = scrimRef.current;
     const dim = scrim?.animate([{ opacity: 0 }, { opacity: getComputedStyle(scrim).opacity }], {
       duration: GROW_MS,
       easing: GROW_EASE,
     });
     const reveal = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: REVEAL_MS,
-      delay: GROW_MS,
-      easing: "ease-out",
+      duration: REVEAL_OVERLAP_MS,
+      delay: REVEAL_START_MS,
+      easing: "ease-in-out",
       fill: "both",
     });
     const all: (Animation | undefined)[] = [grow, hideSheet, dim, reveal];
@@ -290,7 +303,7 @@ const PageShell: React.FC<PageShellProps> = ({
             { backgroundColor: "transparent", borderColor: "transparent", boxShadow: "none" },
             { backgroundColor: ts.backgroundColor, borderColor: ts.borderTopColor, boxShadow: ts.boxShadow },
           ],
-          { duration: REVEAL_MS, delay: GROW_MS, easing: "ease-out", fill: "both" }
+          { duration: REVEAL_OVERLAP_MS, delay: REVEAL_START_MS, easing: "ease-in-out", fill: "both" }
         ),
         plus.animate([{ opacity: 1 }, { opacity: 0 }], { ...morph, duration: GROW_MS * 0.4 }),
         text.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -323,12 +336,14 @@ const PageShell: React.FC<PageShellProps> = ({
         endOpen();
       };
     }
-    reveal.onfinish = () => finish();
-    hideSheet.onfinish = () => document.body.classList.remove("sheet-expanding");
+    reveal.onfinish = () => {
+      document.body.classList.remove("sheet-expanding");
+      finish();
+    };
     return () => {
       document.body.classList.remove("sheet-expanding");
       if (submit) submit.style.visibility = "";
-      hideSheet.onfinish = reveal.onfinish = null;
+      reveal.onfinish = null;
       cancelAnimationFrame(raf);
       all.forEach((a) => a?.cancel());
     };
