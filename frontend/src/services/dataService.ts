@@ -238,24 +238,38 @@ export async function addSession(
   return { id, name: trimmed, createdAt, players: playerIds, gameCount: 0 };
 }
 
-/**
- * Tally how many games each player has appeared in, across all sessions.
- * Used to sort the player pool (most-frequent first) in the new-session form.
- */
-export async function fetchPlayerGameCounts(): Promise<Record<string, number>> {
-  await authReady;
+function countGamesByPlayer(games: Game[]): Record<string, number> {
   const counts: Record<string, number> = {};
-  const sessionsSnap = await getDocs(collection(db, "sessions"));
-  for (const s of sessionsSnap.docs) {
-    const gamesSnap = await getDocs(collection(db, "sessions", s.id, "games"));
-    gamesSnap.docs.forEach((g) => {
-      const gp = (g.data() as any).players || [];
-      gp.forEach((p: any) => {
-        if (p?.playerId) counts[p.playerId] = (counts[p.playerId] || 0) + 1;
-      });
-    });
+  for (const g of games) {
+    for (const p of g.players || []) {
+      if (p?.playerId) counts[p.playerId] = (counts[p.playerId] || 0) + 1;
+    }
   }
   return counts;
+}
+
+/**
+ * Tally how many games each player has appeared in, across all sessions.
+ * Used to sort the player pool (most-frequent first) in the season forms.
+ */
+export async function fetchPlayerGameCounts(): Promise<Record<string, number>> {
+  return countGamesByPlayer(await fetchAllGames());
+}
+
+/**
+ * The season forms' player pool, synchronously, if both halves are cached —
+ * so the sheet can open with its list already drawn instead of popping it in.
+ */
+export function peekPlayerPool(): { players: Player[]; counts: Record<string, number> } | null {
+  const players = getFromCache<Player[]>(getCacheKey("players"));
+  const games = getFromCache<Game[]>(getCacheKey("games", "__all__"));
+  if (!players || !games) return null;
+  return { players, counts: countGamesByPlayer(games) };
+}
+
+export function prefetchPlayerPool(): void {
+  fetchPlayers().catch(() => {});
+  fetchAllGames().catch(() => {});
 }
 
 /**

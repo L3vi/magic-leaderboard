@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSession } from '../../context/SessionContext';
+import { prefetchPlayerPool } from '../../services/dataService';
 import StaticDropdown, { DropdownOption } from '../StaticDropdown/StaticDropdown';
 import '../../styles/skeleton.css';
 import './SeasonSelector.css';
@@ -49,6 +50,13 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const SeasonSelector: React.FC = () => {
   const { sessions, sessionsLoaded, activeSession, setActiveSession } = useSession();
   const navigate = useNavigate();
+
+  // Warm the New Season / Manage Season player list once the app has settled.
+  useEffect(() => {
+    if (!sessionsLoaded) return;
+    const id = window.setTimeout(prefetchPlayerPool, 1500);
+    return () => window.clearTimeout(id);
+  }, [sessionsLoaded]);
 
   // Until the season list arrives, hold the trigger's footprint with a shimmer
   // pill: the trigger is taller than the title, so rendering nothing here lets

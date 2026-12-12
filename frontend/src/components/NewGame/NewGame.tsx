@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import {
   useFloating,
@@ -156,7 +156,7 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
   });
   const [viewportTick, setViewportTick] = useState(0);
 
-  const { refs, floatingStyles, context, update } = useFloating({
+  const { refs, floatingStyles, context, update, placement, isPositioned } = useFloating({
     open: showDropdown,
     onOpenChange: setShowDropdown,
     placement: 'bottom-start',
@@ -184,11 +184,49 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
     ],
   });
 
+  // When the menu flips above the field, list it bottom-up and start scrolled
+  // to the bottom, so the best match / most recent commander sits right next
+  // to the field either way and the rest trail off away from it.
+  const opensAbove = placement.startsWith('top');
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const opensAboveRef = useRef(opensAbove);
+  opensAboveRef.current = opensAbove;
+  // Stays pinned to the field's end until the user touches the list: the menu
+  // is placed before the keyboard finishes sliding up, and the shrink that
+  // follows would otherwise push the closest row out of view.
+  const stickRef = useRef(true);
+  const pinScroll = useCallback(() => {
+    const el = listRef.current;
+    if (!el || !stickRef.current) return;
+    el.scrollTop = opensAboveRef.current ? el.scrollHeight : 0;
+  }, []);
+  useLayoutEffect(() => {
+    // Wait for the first placement: its height cap isn't applied before then,
+    // so there'd be nothing to scroll yet.
+    if (!showDropdown || !isPositioned) return;
+    stickRef.current = true;
+    pinScroll();
+  }, [opensAbove, results, loading, showDropdown, isPositioned, pinScroll]);
+
   const setListRef = useCallback((el: HTMLUListElement | null) => {
+    listRef.current = el;
     refs.setFloating(el);
     listTouchCleanup.current?.();
-    listTouchCleanup.current = el ? keepTouchScrollInList(el) : null;
-  }, [refs]);
+    listTouchCleanup.current = null;
+    if (!el) return;
+    const unstick = () => { stickRef.current = false; };
+    el.addEventListener('touchstart', unstick, { passive: true });
+    el.addEventListener('wheel', unstick, { passive: true });
+    const resizes = new ResizeObserver(pinScroll);
+    resizes.observe(el);
+    const cleanupTouch = keepTouchScrollInList(el);
+    listTouchCleanup.current = () => {
+      cleanupTouch();
+      resizes.disconnect();
+      el.removeEventListener('touchstart', unstick);
+      el.removeEventListener('wheel', unstick);
+    };
+  }, [refs, pinScroll]);
 
   // Track the visual viewport so the middleware above can exclude the keyboard.
   useEffect(() => {
@@ -539,7 +577,7 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
                   </li>
                 ))
               ) : results.length > 0 ? (
-                results.map((card, idx) => (
+                (opensAbove ? [...results].reverse() : results).map((card, idx) => (
                   <li
                     key={`${card.id}|${card.partnerCommander ?? ''}|${idx}`}
                     className="ac-row"

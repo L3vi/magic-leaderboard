@@ -2,7 +2,7 @@ import type { NavigateFunction } from "react-router-dom";
 import { markOwnBack } from "./edgeSwipe";
 
 // Page titles by history position, so a page can label Back with where it
-// goes ("‹ Anson") the way iOS does. React Router keeps the position in
+// goes ("Anson") the way iOS does. React Router keeps the position in
 // history.state.idx. Kept in memory only: after a reload the earlier entries
 // are unknown and Back falls back to a plain label.
 const titles = new Map<number, string>();

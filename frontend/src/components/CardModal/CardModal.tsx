@@ -144,19 +144,6 @@ const CardModal: React.FC<CardModalProps> = ({
       transition={{ duration: 0.1 }}
     >
       <motion.div 
-        className="card-modal-close" 
-        onClick={onClose} 
-        role="button" 
-        tabIndex={-1} 
-        aria-label="Close card"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: canPickArt ? 0 : 1 }}
-        transition={{ duration: 0.1 }}
-        style={{ pointerEvents: canPickArt ? "none" : "auto" }}
-      >
-        ✕
-      </motion.div>
-      <motion.div 
         className="card-modal-content" 
         onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, scale: 0.95 }}
@@ -164,6 +151,19 @@ const CardModal: React.FC<CardModalProps> = ({
         exit={{ opacity: 0, scale: 0.95 }}
         transition={{ duration: 0.12, ease: "easeOut" }}
       >
+        <motion.div 
+          className="card-modal-close" 
+          onClick={onClose} 
+          role="button" 
+          tabIndex={-1} 
+          aria-label="Close card"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: canPickArt ? 0 : 1 }}
+          transition={{ duration: 0.1 }}
+          style={{ pointerEvents: canPickArt ? "none" : "auto" }}
+        >
+          ✕
+        </motion.div>
         <motion.img 
           src={displayedImageUrl} 
           alt={cardName} 

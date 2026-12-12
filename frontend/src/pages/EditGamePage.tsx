@@ -87,7 +87,7 @@ const EditGamePage: React.FC = () => {
       presentation="sheet"
       title="Edit Game"
       onClose={handleClose}
-      backLabel="← Cancel"
+      backLabel="Cancel"
       headerAction={
         <button
           className="btn btn-danger"
