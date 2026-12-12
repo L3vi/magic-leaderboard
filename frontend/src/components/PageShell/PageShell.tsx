@@ -482,6 +482,16 @@ const PageShell: React.FC<PageShellProps> = ({
   // and the home-screen app, and running both slid the page out twice.
   const offset = useMotionValue(0);
   useSwipeDownToClose(scrollRef, offset, onClose, isSheet, ".page-shell__header", !growing);
+  // A pull shrinks the sheet off the nav bar, and Safari spots it the same way
+  // ("sheet-sliding" above), so the nav hides for the length of the pull.
+  React.useEffect(() => {
+    if (!growing || closing) return;
+    const unsub = offset.on("change", (v) => document.body.classList.toggle("sheet-sliding", v > 0));
+    return () => {
+      unsub();
+      document.body.classList.remove("sheet-sliding");
+    };
+  }, [growing, closing, offset]);
   const pull = useTransform(offset, (v) => (growing ? Math.min(1, Math.max(0, v / (H() * PULL_SPAN))) : 0));
   const pullScale = useTransform(pull, (p) => 1 - PULL_SHRINK * p);
   const pullRadius = useTransform(pull, (p) => pullRadii(p));

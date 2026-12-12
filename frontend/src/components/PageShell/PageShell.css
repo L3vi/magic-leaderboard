@@ -385,10 +385,11 @@ body.sheet-expanding .nav-fab-desktop {
 }
 
 /* Turns the sheet toward the launch button's purple as it's pulled down.
-   Fixed inside the transformed sheet, so it covers the sheet's box rather than
-   scrolling with the form. */
+   Not position: fixed — Safari counts a fixed element at the bottom edge as a
+   footer even inside the transformed sheet, and once the tint showed it kept
+   a solid band under its toolbar. */
 .page-shell__pull-tint {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 10002;
   border-radius: inherit;
