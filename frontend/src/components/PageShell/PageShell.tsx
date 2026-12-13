@@ -138,6 +138,17 @@ const SHEET_RADIUS = 14;
 // never shows past the wipe. clip-path works in the sheet's unscaled pixels.
 const clipTo = (b: DOMRect, s: DOMRect, radius: string, k = 1) =>
   `inset(${(b.top - s.top) / k}px ${(s.right - b.right) / k}px ${(s.bottom - b.bottom) / k}px ${(b.left - s.left) / k}px round ${radius})`;
+// Phones (the round "+"): the sheet opens as a circle spreading out from the
+// button instead of the button's box stretching into it. Same width as the
+// desktop breakpoint in PageShell.css.
+const rippleOpen = () => window.innerWidth < 640;
+// Gentler than GROW_EASE: on that curve the circle covered ~90% of the screen in
+// the first third of the time and read as a flash rather than a spreading circle.
+const RIPPLE_EASE = "cubic-bezier(0.25, 0.1, 0.25, 1)";
+const circleAt = (x: number, y: number, radius: number) => `circle(${radius}px at ${x}px ${y}px)`;
+// Radius that reaches the farthest corner of a w×h box from (x, y).
+const coverRadius = (x: number, y: number, w: number, h: number) =>
+  Math.max(Math.hypot(x, y), Math.hypot(w - x, y), Math.hypot(x, h - y), Math.hypot(w - x, h - y));
 // Pulling a grown sheet down plays part of the close as it follows the finger:
 // by PULL_SPAN of the screen's height it has shrunk by PULL_SHRINK and moved
 // that share of the way across to the button.
@@ -268,20 +279,37 @@ const PageShell: React.FC<PageShellProps> = ({
     // The real button hides; global.css also keeps the page behind visible
     // (it's normally hidden under sheets) until the reveal.
     document.body.classList.add("sheet-expanding");
-    const grow = ghost.animate(
-      [
-        { ...box(b), borderRadius: `${r}px ${r}px ${r}px ${r}px` },
-        { ...box(s), borderRadius: `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px` },
-      ],
-      { duration: GROW_MS, easing: GROW_EASE, fill: "forwards" }
-    );
-    const hideSheet = el.animate(
-      [
-        { clipPath: clipTo(b, s, `${r}px ${r}px ${r}px ${r}px`) },
-        { clipPath: clipTo(s, s, `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px`) },
-      ],
-      { duration: GROW_MS, easing: GROW_EASE }
-    );
+    const sheetBox = { ...box(s), borderRadius: `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px` };
+    let grow: Animation;
+    let hideSheet: Animation;
+    if (rippleOpen()) {
+      // The wipe covers the sheet from the start; a circle clipped out of both
+      // it and the sheet does the growing.
+      const cx = b.left + b.width / 2 - s.left;
+      const cy = b.top + b.height / 2 - s.top;
+      const from = circleAt(cx, cy, r);
+      const to = circleAt(cx, cy, coverRadius(cx, cy, s.width, s.height));
+      grow = ghost.animate(
+        [
+          { ...sheetBox, clipPath: from },
+          { ...sheetBox, clipPath: to },
+        ],
+        { duration: GROW_MS, easing: RIPPLE_EASE, fill: "forwards" }
+      );
+      hideSheet = el.animate([{ clipPath: from }, { clipPath: to }], { duration: GROW_MS, easing: RIPPLE_EASE });
+    } else {
+      grow = ghost.animate(
+        [{ ...box(b), borderRadius: `${r}px ${r}px ${r}px ${r}px` }, sheetBox],
+        { duration: GROW_MS, easing: GROW_EASE, fill: "forwards" }
+      );
+      hideSheet = el.animate(
+        [
+          { clipPath: clipTo(b, s, `${r}px ${r}px ${r}px ${r}px`) },
+          { clipPath: clipTo(s, s, `${SHEET_RADIUS}px ${SHEET_RADIUS}px 0px 0px`) },
+        ],
+        { duration: GROW_MS, easing: GROW_EASE }
+      );
+    }
     const scrim = scrimRef.current;
     const dim = scrim?.animate([{ opacity: 0 }, { opacity: getComputedStyle(scrim).opacity }], {
       duration: GROW_MS,
@@ -394,21 +422,53 @@ const PageShell: React.FC<PageShellProps> = ({
     document.body.classList.add("sheet-expanding");
     const all: (Animation | undefined)[] = [
       ghost.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-in-out", fill: "both" }),
-      el.animate(
-        [
-          { clipPath: clipTo(s, s, pullRadii(p), k) },
-          { clipPath: clipTo(b, s, `${r / k}px ${r / k}px ${r / k}px ${r / k}px`, k), opacity: 0 },
-        ],
-        { duration: GROW_MS, easing: GROW_EASE, fill: "forwards" }
-      ),
     ];
-    const shrink = ghost.animate(
-      [
-        { ...box(s), borderRadius: pullRadii(p, k) },
-        { ...box(b), borderRadius: `${r}px ${r}px ${r}px ${r}px` },
-      ],
-      { duration: GROW_MS, easing: GROW_EASE, fill: "both" }
-    );
+    let shrink: Animation;
+    if (rippleOpen()) {
+      // The sheet's own clip is in its unscaled pixels, hence the /k. A pulled
+      // sheet has shrunk in from the screen's right and bottom edges, where the
+      // button sits, so the ghost reaches them too, or the circle would flatten
+      // against the sheet's edge on its way in.
+      const cx = b.left + b.width / 2 - s.left;
+      const cy = b.top + b.height / 2 - s.top;
+      const R = coverRadius(cx, cy, s.width, s.height);
+      const right = Math.max(s.right, b.right, W());
+      const bottom = Math.max(s.bottom, b.bottom, H());
+      const u = new DOMRect(s.left, s.top, right - s.left, bottom - s.top);
+      const ux = cx + s.left - u.left;
+      const uy = cy + s.top - u.top;
+      const ghostBox = { ...box(u), borderRadius: pullRadii(p, k) };
+      all.push(
+        el.animate(
+          [{ clipPath: circleAt(cx / k, cy / k, R / k) }, { clipPath: circleAt(cx / k, cy / k, r / k), opacity: 0 }],
+          { duration: GROW_MS, easing: RIPPLE_EASE, fill: "forwards" }
+        )
+      );
+      shrink = ghost.animate(
+        [
+          { ...ghostBox, clipPath: circleAt(ux, uy, R) },
+          { ...ghostBox, clipPath: circleAt(ux, uy, r) },
+        ],
+        { duration: GROW_MS, easing: RIPPLE_EASE, fill: "both" }
+      );
+    } else {
+      all.push(
+        el.animate(
+          [
+            { clipPath: clipTo(s, s, pullRadii(p), k) },
+            { clipPath: clipTo(b, s, `${r / k}px ${r / k}px ${r / k}px ${r / k}px`, k), opacity: 0 },
+          ],
+          { duration: GROW_MS, easing: GROW_EASE, fill: "forwards" }
+        )
+      );
+      shrink = ghost.animate(
+        [
+          { ...box(s), borderRadius: pullRadii(p, k) },
+          { ...box(b), borderRadius: `${r}px ${r}px ${r}px ${r}px` },
+        ],
+        { duration: GROW_MS, easing: GROW_EASE, fill: "both" }
+      );
+    }
     all.push(shrink);
     const scrim = scrimRef.current;
     if (scrim) {
