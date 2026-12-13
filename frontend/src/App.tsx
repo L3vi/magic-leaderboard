@@ -178,10 +178,19 @@ function MainLayout() {
   );
 }
 
-function underlayPath(location: ReturnType<typeof useLocation>): string | null {
+// The page a sheet was opened from, kept mounted under it so dragging the sheet
+// down shows that page rather than the tab list. History entries are kept in
+// memory only, so after a reload onto Edit Game the fromDetails flag stands in.
+function underlayLocation(location: ReturnType<typeof useLocation>): ReturnType<typeof useLocation> | null {
+  if (!isSheetPath(location.pathname)) return null;
+  const idx = historyIndex();
+  const prev = idx === undefined ? undefined : getHistoryEntry(idx - 1);
+  if (prev && isOverlayPath(prev.pathname) && !isSheetPath(prev.pathname)) return prev;
   const m = location.pathname.match(/^\/edit-game\/([^/]+)$/);
   const fromDetails = !!(location.state as { fromDetails?: boolean } | null)?.fromDetails;
-  return m && fromDetails ? `/games/${m[1]}` : null;
+  // Its own key, so a reload straight onto the sheet doesn't share the sheet's
+  // saved scroll offset.
+  return m && fromDetails ? { ...location, pathname: `/games/${m[1]}`, key: `${location.key}:under` } : null;
 }
 
 function OverlayRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
@@ -256,13 +265,11 @@ function AnimatedRoutes() {
     if (peek && !peeking) setPeek(null);
   }, [peek, peeking]);
 
-  // Edit Game opened from a game's details is a sheet over that page, so the
-  // details stay mounted underneath instead of leaving as the sheet arrives
-  // (on desktop the sheet is narrower, and the page behind it vanished).
-  const underlay = underlayPath(location);
-  // Its own key, so a reload straight onto the sheet doesn't share the sheet's
-  // saved scroll offset.
-  const baseLocation = underlay ? { ...location, pathname: underlay, key: `${location.key}:under` } : location;
+  // A sheet opened from a page (Edit Game from a game's details, New Game from
+  // a stats page) sits over it, so that page stays mounted underneath instead
+  // of leaving as the sheet arrives.
+  const underlay = underlayLocation(location);
+  const baseLocation = underlay ?? location;
 
   const navType = useNavigationType();
   const prevPathRef = React.useRef(location.pathname);
