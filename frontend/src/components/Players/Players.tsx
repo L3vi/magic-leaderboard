@@ -199,6 +199,11 @@ const Players: React.FC = () => {
             <div className="player-row leaderboard-skeleton-row" key={i}>
               {(Object.keys(COLUMN_CLASS) as SortKey[]).map((key) => (
                 <span key={key} className={`leaderboard-col ${COLUMN_CLASS[key]}`}>
+                  {/* Same rank slot as the loaded rows, so the Name header
+                      doesn't jump right when they arrive. */}
+                  {key === "name" && sortKey === "weightedAverage" && sortOrder === "desc" && (
+                    <span className="player-rank" />
+                  )}
                   <span
                     className={`skeleton skeleton-bar ${
                       key === "name" ? "skeleton-name" : "skeleton-num"
