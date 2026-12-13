@@ -16,7 +16,7 @@
   min-height: 120px;
   gap: 0.75rem;
   flex-direction: column;
-  margin: 5px;
+  margin: 5px 0;
   outline: none; /* Remove focus outline to prevent dark persistent state */
 }
 

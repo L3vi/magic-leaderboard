@@ -4,9 +4,7 @@
 
 .game-history {
   width: 100%;
-  max-width: var(--desktop-max-width);
   margin: auto;
-  padding: 0 0.5rem;
 }
 
 .game-history-title {
@@ -198,6 +196,7 @@
   .game-history-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 10px;
   }
   .game-history[aria-busy="true"] .game-history-list {
     display: grid;

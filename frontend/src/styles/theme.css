@@ -15,8 +15,10 @@
 /* ===================== */
 .main-section {
   width: 100%;
-  max-width: var(--desktop-content-max-width);
+  max-width: var(--desktop-max-width);
   margin: 0 auto;
+  /* The one side margin every tab gets; content inside shouldn't add its own. */
+  padding-inline: var(--page-gutter);
 }
 
 /* Mobile: below 640px */
@@ -25,7 +27,7 @@
     margin: 0;
     /* Nav clearance lives on the shared .tab-content scroll container now, so no
        bottom padding here (it would just stack on top and add dead space). */
-    padding: 0;
+    padding-block: 0;
   }
 }
 
@@ -116,6 +118,7 @@
   /* Space reserved above top-of-page headers for the status bar. */
   --top-inset: env(safe-area-inset-top, 0px);
   --desktop-max-width: 1200px;
+  --page-gutter: 0.75rem;
   --desktop-content-max-width: 1000px;
   --input-height: 48px;
   

@@ -16,7 +16,7 @@
        (matches the stats cards/tiles — see interactive.css). No bg-fill so the
        podium medal gradients below stay intact on hover. */
     transition: box-shadow var(--interactive-transition), transform var(--interactive-transition);
-    margin: 5px;
+    margin: 5px 0;
     /* Reserve the 3px the podium rows spend on a medal border so every row —
        and the header (which matches this) — shares the same content inset. */
     border-left: 3px solid transparent;
