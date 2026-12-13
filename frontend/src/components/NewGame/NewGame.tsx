@@ -138,8 +138,12 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
   const defaultArtUrl = pendingFor(defaultCommander || '')?.art || preferenceDefaultArtUrl || plainDefaultArtUrl;
   const defaultFullImageUrl = pendingFor(defaultCommander || '')?.full || preferenceDefaultFullImageUrl || plainDefaultFullImageUrl;
 
+  // Art picked in this form, else the player's saved art. Read from the
+  // already-loaded preference map: no extra Firestore or Scryfall request.
+  const savedArt = (name: string) =>
+    pendingFor(name)?.art || (prefPlayerId && peekCommanderArtPreference(prefPlayerId, name).pref?.artUrl) || undefined;
   const historyThumb = (name: string) =>
-    (prefPlayerId && peekCommanderArtPreference(prefPlayerId, name).pref?.artUrl) || getImageCache(name)?.art || undefined;
+    savedArt(name) || getImageCache(name)?.art || undefined;
 
   // The mobile keyboard shrinks the *visual* viewport but NOT the layout
   // viewport (window.innerHeight) on iOS, so floating-ui's default overflow
@@ -373,7 +377,9 @@ const CommanderAutocomplete: React.FC<CommanderAutocompleteProps> = ({ value, on
           setResults(data.data.slice(0, 10).map((card: any) => ({
             name: card.name,
             id: card.id,
-            image: card.image_uris?.small || card.image_uris?.normal || undefined
+            image: savedArt(card.name)
+              || card.image_uris?.small || card.image_uris?.normal
+              || card.card_faces?.[0]?.image_uris?.small || undefined
           })));
           setNoResults(false);
           // Don't pop the list back open if the field was dismissed mid-search.
