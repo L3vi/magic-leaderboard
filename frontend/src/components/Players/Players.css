@@ -191,7 +191,7 @@
      value on an iPhone before the first measure lands. */
   .player-row {
     --nav-clear: calc(var(--navbar-height) + 16px + env(safe-area-inset-bottom));
-    --rows-space: calc(100svh - var(--list-top, 107px) - 10px - var(--nav-clear));
+    --rows-space: calc(var(--vp-h, 100svh) - var(--list-top, 107px) - 10px - var(--nav-clear));
     --row-h: clamp(48px, calc((var(--rows-space) + 5px) / 8 - 5px), 108px);
     box-sizing: border-box;
     min-height: var(--row-h);
@@ -201,6 +201,12 @@
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* The home-screen app has no toolbar, but there svh comes out ~60px short
+     of the screen (iOS 26), leaving a gap above the nav; vh is the full screen. */
+  html.standalone .player-row {
+    --vp-h: 100vh;
   }
 
   /* Scales with width like the rows; "W.Avg" + arrow + spacer is the widest
