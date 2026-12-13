@@ -260,6 +260,9 @@
   right: 0;
   height: calc(100svh + var(--below));
   z-index: 100;
+  /* A page dragged or sliding right would otherwise widen the document, and
+     mobile browsers zoom the layout out to fit it (the nav drops off screen). */
+  overflow-x: clip;
 }
 @media (min-width: 640px) {
   .page-layer {

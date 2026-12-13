@@ -1,6 +1,6 @@
 import React from "react";
 import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation, Navigate, useNavigationType } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useMotionValue } from "framer-motion";
 import "./styles/global.css";
 import Header from "./components/Header/Header";
 import type { TabType } from "./components/Header/NavBar";
@@ -27,7 +27,8 @@ import { ArtPreferenceProvider } from "./context/ArtPreferenceContext";
 import ConnectionBanner from "./components/ConnectionBanner/ConnectionBanner";
 import { NewGameDraftProvider } from "./context/NewGameDraftContext";
 import { useSwipeTabs } from "./hooks/useSwipeTabs";
-import { historyIndex, setHistoryTitle } from "./context/historyTitles";
+import { historyIndex, setHistoryTitle, setHistoryEntry, getHistoryEntry, type HistoryEntry } from "./context/historyTitles";
+import { SwipeBackContext, PeekLayerContext, type SwipeBack, type PeekLayer } from "./context/SwipeBackContext";
 
 // Left-to-right order of the primary tabs — drives swipe neighbors and the
 // slide-transition direction.
@@ -206,24 +207,55 @@ function OverlayRoutes({ location }: { location: ReturnType<typeof useLocation> 
   );
 }
 
+const isOverlayPath = (p: string) =>
+  p.startsWith('/players/') ||
+  p.startsWith('/games/') ||
+  p === '/stats/awards' ||
+  p === '/stats/season' ||
+  p === '/stats/commanders' ||
+  p.startsWith('/stats/colors') ||
+  p.startsWith('/stats/combos') ||
+  p.startsWith('/stats/tiers/') ||
+  p.startsWith('/stats/commanders/') ||
+  p === '/new-game' ||
+  p === '/new-session' ||
+  p === '/manage-season' ||
+  p.startsWith('/edit-game/');
+
 function AnimatedRoutes() {
   const location = useLocation();
-  
-  // Determine if we're on a detail/modal page
-  const isDetailPage = location.pathname.startsWith('/players/') || 
-                       location.pathname.startsWith('/games/') ||
-                       location.pathname === '/stats/awards' ||
-                       location.pathname === '/stats/season' ||
-                       location.pathname === '/stats/commanders' ||
-                       location.pathname.startsWith('/stats/colors') ||
-                       location.pathname.startsWith('/stats/combos') ||
-                       location.pathname.startsWith('/stats/tiers/') ||
-                       location.pathname.startsWith('/stats/commanders/') ||
-                       location.pathname === '/new-game' ||
-                       location.pathname === '/new-session' ||
-                       location.pathname === '/manage-season' ||
-                       location.pathname.startsWith('/edit-game/');
-  
+  const isDetailPage = isOverlayPath(location.pathname);
+
+  React.useEffect(() => {
+    setHistoryEntry(historyIndex(), location);
+  }, [location]);
+
+  // While a push page is swiped from the edge, the page Back lands on is
+  // mounted underneath it. When the swipe completes, Back lands on that same
+  // page: it has the same key below, so React keeps it rather than remounting.
+  // Going back to a tab list needs nothing: MainLayout is always underneath.
+  const drag = useMotionValue(0);
+  const [peek, setPeek] = React.useState<{ entry: HistoryEntry; layer: PeekLayer } | null>(null);
+  const swipeBack = React.useMemo<SwipeBack>(
+    () => ({
+      drag,
+      begin: () => {
+        const idx = historyIndex();
+        if (idx === undefined) return;
+        const entry = getHistoryEntry(idx - 1);
+        if (entry && isOverlayPath(entry.pathname) && !isSheetPath(entry.pathname)) {
+          setPeek({ entry, layer: { idx: idx - 1, drag } });
+        }
+      },
+      cancel: () => setPeek(null),
+    }),
+    [drag]
+  );
+  const peeking = peek && peek.entry.key !== location.key ? peek : null;
+  React.useEffect(() => {
+    if (peek && !peeking) setPeek(null);
+  }, [peek, peeking]);
+
   // Edit Game opened from a game's details is a sheet over that page, so the
   // details stay mounted underneath instead of leaving as the sheet arrives
   // (on desktop the sheet is narrower, and the page behind it vanished).
@@ -252,14 +284,25 @@ function AnimatedRoutes() {
 
   return (
     <OverlayTransitionProvider value={transition}>
+    <SwipeBackContext.Provider value={swipeBack}>
       {/* MainLayout is always rendered */}
       <MainLayout />
-      
-      {/* Detail pages overlay on top */}
+
+      {/* Detail pages overlay on top. The two children share their shape so the
+          page under a swipe carries over as the page Back lands on. */}
       <AnimatePresence initial={false} custom={transition}>
+        {peeking && peeking.entry.pathname !== baseLocation.pathname && (
+          <motion.div key={peeking.entry.pathname}>
+            <PeekLayerContext.Provider value={peeking.layer}>
+              <OverlayRoutes location={peeking.entry} />
+            </PeekLayerContext.Provider>
+          </motion.div>
+        )}
         {isDetailPage && (
           <motion.div key={baseLocation.pathname}>
-            <OverlayRoutes location={baseLocation} />
+            <PeekLayerContext.Provider value={null}>
+              <OverlayRoutes location={baseLocation} />
+            </PeekLayerContext.Provider>
           </motion.div>
         )}
       </AnimatePresence>
@@ -270,6 +313,7 @@ function AnimatedRoutes() {
           </motion.div>
         )}
       </AnimatePresence>
+    </SwipeBackContext.Provider>
     </OverlayTransitionProvider>
   );
 }
