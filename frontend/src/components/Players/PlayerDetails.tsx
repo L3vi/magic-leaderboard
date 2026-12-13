@@ -69,7 +69,7 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
   const mostPlayedCommander: [string[], number] | undefined = mostPlayedDeckEntry ? [mostPlayedDeckEntry[0].split("|"), mostPlayedDeckEntry[1]] : undefined;
 
   // Per-deck record for the "best performing" stat: plays, wins, total placement
-  // points (1st=4 … 4th+=1, ties split; the same scoring the leaderboard uses), and the sum
+  // points (1st=4 … last=1, scaled to table size, ties split; the same scoring the leaderboard uses), and the sum
   // of finishing places (for an intuitive average-finish readout).
   const deckStats: Record<string, { plays: number; wins: number; scoreSum: number; placeSum: number }> = {};
   gamesForPlayer.forEach(g => {
