@@ -109,6 +109,19 @@ const Players: React.FC = () => {
     return byName;
   }, [showTopRankings, sortedPlayers]);
 
+  // The rows put a rank number before each name; indent the Name header by the
+  // same width so the label sits over the names, not over the ranks.
+  const [rankWidth, setRankWidth] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const rank = listRef.current?.querySelector<HTMLElement>(".player-rank");
+      setRankWidth(rank ? rank.getBoundingClientRect().width + parseFloat(getComputedStyle(rank).marginRight) : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [ranks, loading]);
+
   // Keyboard navigation for sortable headers
   const handleHeaderKeyDown = (
     e: React.KeyboardEvent<HTMLSpanElement>,
@@ -164,6 +177,9 @@ const Players: React.FC = () => {
             onClick={() => handleSort(key)}
             onKeyDown={(e) => handleHeaderKeyDown(e, key)}
           >
+            {key === "name" && rankWidth > 0 && (
+              <span className="header-rank-spacer" style={{ width: rankWidth }} aria-hidden="true" />
+            )}
             {COLUMN_LABELS[key]}
             <span
               className="sort-arrow"

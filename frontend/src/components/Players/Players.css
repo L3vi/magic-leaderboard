@@ -333,3 +333,20 @@
     height: 1.4rem;
   }
 }
+
+/* Cancel the shared header-span styling, and the 0.25rem flex gap after it
+   (phones already use gap: 0). */
+.leaderboard-header .header-rank-spacer {
+  flex: none;
+  padding: 0;
+  margin-right: -0.25rem;
+  pointer-events: none;
+  background: none;
+  box-shadow: none;
+}
+
+@media (max-width: 639px) {
+  .leaderboard-header .header-rank-spacer {
+    margin-right: 0;
+  }
+}
