@@ -6,6 +6,7 @@ import "../../styles/skeleton.css";
 import { usePlayerScores } from "../../hooks/useApi";
 import { useSession } from "../../context/SessionContext";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { formatPoints } from "../../utils/scoring";
 
 type SortKey = "name" | "score" | "average" | "weightedAverage" | "games";
 type SortOrder = "asc" | "desc";
@@ -113,7 +114,7 @@ const Players: React.FC = () => {
     if (!showTopRankings) return undefined;
     const shown = (p: typeof scoresData[0]): string | undefined => {
       if (!p.gameCount) return undefined;
-      if (sortKey === "score") return String(p.score);
+      if (sortKey === "score") return formatPoints(p.score);
       const v = sortKey === "average" ? p.average : p.weightedAverage;
       return v === undefined ? undefined : v.toFixed(2);
     };

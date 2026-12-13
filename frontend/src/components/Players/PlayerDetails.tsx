@@ -9,6 +9,7 @@ import CardModal from "../CardModal/CardModal";
 import { formatPlayTime } from "../../utils/formatTime";
 import { commanderDeckName, encodeCommanderKey } from "../../utils/commanderKey";
 import { scorePlacement } from "../../services/dataService";
+import { formatPoints } from "../../utils/scoring";
 import "./PlayerDetails.css";
 
 interface PlayerDetailsProps {
@@ -68,7 +69,7 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
   const mostPlayedCommander: [string[], number] | undefined = mostPlayedDeckEntry ? [mostPlayedDeckEntry[0].split("|"), mostPlayedDeckEntry[1]] : undefined;
 
   // Per-deck record for the "best performing" stat: plays, wins, total placement
-  // points (1st=4 … 4th+=1, the same scoring the leaderboard uses), and the sum
+  // points (1st=4 … 4th+=1, ties split; the same scoring the leaderboard uses), and the sum
   // of finishing places (for an intuitive average-finish readout).
   const deckStats: Record<string, { plays: number; wins: number; scoreSum: number; placeSum: number }> = {};
   gamesForPlayer.forEach(g => {
@@ -78,7 +79,7 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
     if (!key || !p) return;
     const s = deckStats[key] || (deckStats[key] = { plays: 0, wins: 0, scoreSum: 0, placeSum: 0 });
     s.plays++;
-    s.scoreSum += scorePlacement(p.placement);
+    s.scoreSum += scorePlacement(p.placement, g.players.map(gp => gp.placement));
     s.placeSum += p.placement;
     if (p.placement === 1) s.wins++;
   });
@@ -135,7 +136,7 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
         <div className="player-stats-cards">
           <div className="stat-card stat-card-primary">
             <div className="stat-label">Score</div>
-            <div className="stat-value">{player.score}</div>
+            <div className="stat-value">{formatPoints(player.score)}</div>
           </div>
           <div className="stat-card stat-card-accent">
             <div className="stat-label">Games</div>

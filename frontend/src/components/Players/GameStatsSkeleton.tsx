@@ -186,7 +186,7 @@ const GameStatsSkeleton: React.FC<{ group?: StatsGroup }> = ({ group }) =>
       <div className="section-note">
         Ranked by weighted average points per game (small samples are pulled
         toward the league average) —{" "}
-        1st&nbsp;=&nbsp;4 · 2nd&nbsp;=&nbsp;3 · 3rd&nbsp;=&nbsp;2 · 4th+&nbsp;=&nbsp;1
+        1st&nbsp;=&nbsp;4 · 2nd&nbsp;=&nbsp;3 · 3rd&nbsp;=&nbsp;2 · 4th+&nbsp;=&nbsp;1 · ties&nbsp;split
       </div>
       <div className="top-commanders-grid">
         {Array.from({ length: TOP_COMMANDERS }).map((_, i) => (

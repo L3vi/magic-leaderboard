@@ -81,15 +81,16 @@ function leaders(values: Map<string, number>, names: Map<string, string>, min: n
 }
 
 // Each player's results in the order the games were played.
-function historyByPlayer(games: Game[]): Map<string, number[]> {
+function historyByPlayer(games: Game[]): Map<string, { placement: number; points: number }[]> {
   const sorted = [...games].sort((a, b) => a.dateCreated.localeCompare(b.dateCreated));
-  const hist = new Map<string, number[]>();
-  sorted.forEach((g) =>
+  const hist = new Map<string, { placement: number; points: number }[]>();
+  sorted.forEach((g) => {
+    const gamePlacements = g.players.map((p) => p.placement);
     g.players.forEach((p) => {
       if (!hist.has(p.playerId)) hist.set(p.playerId, []);
-      hist.get(p.playerId)!.push(p.placement);
-    })
-  );
+      hist.get(p.playerId)!.push({ placement: p.placement, points: scorePlacement(p.placement, gamePlacements) });
+    });
+  });
   return hist;
 }
 
@@ -129,11 +130,11 @@ export function computeBridesmaid(players: Player[], games: Game[]): Superlative
 export function computeHotStreak(players: Player[], games: Game[]): Superlative | null {
   const names = new Map(players.map((p) => [p.id, p.name]));
   const streaks = new Map<string, number>();
-  historyByPlayer(games).forEach((placements, id) => {
+  historyByPlayer(games).forEach((results, id) => {
     let best = 0;
     let run = 0;
-    placements.forEach((pl) => {
-      run = pl === 1 ? run + 1 : 0;
+    results.forEach((r) => {
+      run = r.placement === 1 ? run + 1 : 0;
       best = Math.max(best, run);
     });
     streaks.set(id, best);
@@ -152,11 +153,11 @@ const COMEBACK_MIN_GAMES = 6;
 export function computeComebackKid(players: Player[], games: Game[]): Superlative | null {
   const names = new Map(players.map((p) => [p.id, p.name]));
   const halves = new Map<string, { before: number; after: number }>();
-  historyByPlayer(games).forEach((placements, id) => {
-    if (placements.length < COMEBACK_MIN_GAMES) return;
-    const mid = Math.floor(placements.length / 2);
-    const avg = (xs: number[]) => xs.reduce((s, x) => s + scorePlacement(x), 0) / xs.length;
-    halves.set(id, { before: avg(placements.slice(0, mid)), after: avg(placements.slice(mid)) });
+  historyByPlayer(games).forEach((results, id) => {
+    if (results.length < COMEBACK_MIN_GAMES) return;
+    const mid = Math.floor(results.length / 2);
+    const avg = (xs: { points: number }[]) => xs.reduce((s, x) => s + x.points, 0) / xs.length;
+    halves.set(id, { before: avg(results.slice(0, mid)), after: avg(results.slice(mid)) });
   });
   // Rounded so players who look equal on screen share it.
   const gains = new Map([...halves].map(([id, h]) => [id, Math.round((h.after - h.before) * 100)]));

@@ -2,6 +2,7 @@ import playersData from "../data/players.json";
 import gamesData from "../data/games.json";
 import { getCacheKey, getFromCache, setCache, clearCache } from "./queryCache";
 import { compareArrays, DeltaResult } from "../utils/deltaCompare";
+import { scorePlacement } from "../utils/scoring";
 import { db, authReady } from "../firebase";
 import type {
   CommanderArtPreference,
@@ -419,14 +420,7 @@ export async function refetchAllGames(): Promise<Game[]> {
   return fetchAllGames();
 }
 
-/**
- * Points awarded for a finishing placement.
- * 1st = 4, 2nd = 3, 3rd = 2, 4th+ (or anything else) = 1.
- * Single source of truth — used by the leaderboard and the player detail page.
- */
-export function scorePlacement(placement: number): number {
-  return placement === 1 ? 4 : placement === 2 ? 3 : placement === 3 ? 2 : 1;
-}
+export { scorePlacement } from "../utils/scoring";
 
 /**
  * Calculate player scores from games
@@ -448,9 +442,10 @@ export function calculatePlayerScores(
 
   // Calculate scores from games
   games.forEach((game) => {
+    const gamePlacements = game.players.map((p) => p.placement);
     game.players.forEach((playerInGame) => {
       if (scoreMap[playerInGame.playerId]) {
-        const points = scorePlacement(playerInGame.placement);
+        const points = scorePlacement(playerInGame.placement, gamePlacements);
 
         scoreMap[playerInGame.playerId].score += points;
         scoreMap[playerInGame.playerId].gameCount += 1;

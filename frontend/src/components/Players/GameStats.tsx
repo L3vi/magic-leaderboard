@@ -27,7 +27,7 @@ interface CommanderStats {
   playCount: number;
   wins: number;
   winRate: number;
-  // Placement-based performance (1st=4 … 4th+=1), matching player scoring.
+  // Placement-based performance (1st=4 … 4th+=1, ties split), matching player scoring.
   scoreSum: number;
   average: number; // raw avg placement points per game (higher = better)
   weightedAverage: number; // Bayesian-smoothed average, used for ranking
@@ -229,6 +229,7 @@ const GameStats: React.FC<{ group?: StatsGroup }> = ({ group }) => {
     const uniqueCommanderNames = new Set<string>();
 
     games.forEach((game) => {
+      const gamePlacements = game.players.map((gp) => gp.placement);
       game.players.forEach((p) => {
         const commanders = Array.isArray(p.commander) ? p.commander : [p.commander];
         const isWinner = p.placement === 1;
@@ -258,7 +259,7 @@ const GameStats: React.FC<{ group?: StatsGroup }> = ({ group }) => {
             };
           }
           commanderStats[deckKey].playCount += 1;
-          commanderStats[deckKey].scoreSum += scorePlacement(p.placement);
+          commanderStats[deckKey].scoreSum += scorePlacement(p.placement, gamePlacements);
           if (isWinner) {
             commanderStats[deckKey].wins += 1;
           }
@@ -335,7 +336,7 @@ const GameStats: React.FC<{ group?: StatsGroup }> = ({ group }) => {
     // Rank commanders by performance, not raw win rate. "Win rate" only credits
     // 1st place, so a commander that consistently places 2nd/3rd in 4-player pods
     // looks terrible. Instead use the same placement-points scoring as the player
-    // leaderboard (1st=4 … 4th+=1), Bayesian-smoothed toward the league average so
+    // leaderboard (1st=4 … 4th+=1, ties split), Bayesian-smoothed toward the league average so
     // a commander with one lucky game doesn't top a commander with a solid record.
     // Minimum plays for a commander to appear in the ranking — keeps one-off
     // flukes out of Top Commanders. Set to 2 so a new season's list populates
@@ -636,7 +637,7 @@ const GameStats: React.FC<{ group?: StatsGroup }> = ({ group }) => {
               text-wrap: balance (see CSS) evens out the two lines. */}
           Ranked by weighted average points per game (small samples are pulled
           toward the league average) —{" "}
-          1st&nbsp;=&nbsp;4 · 2nd&nbsp;=&nbsp;3 · 3rd&nbsp;=&nbsp;2 · 4th+&nbsp;=&nbsp;1
+          1st&nbsp;=&nbsp;4 · 2nd&nbsp;=&nbsp;3 · 3rd&nbsp;=&nbsp;2 · 4th+&nbsp;=&nbsp;1 · ties&nbsp;split
         </div>
         {stats.commanderStats.length > 0 ? (
           <div className="top-commanders-grid">
