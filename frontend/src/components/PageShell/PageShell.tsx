@@ -287,7 +287,12 @@ const PageShell: React.FC<PageShellProps> = ({
     const el = shellRef.current;
     const ghost = ghostRef.current;
     if (!origin || !el || !ghost) return;
-    const s = el.getBoundingClientRect();
+    // Measured before the scroll lock (a passive effect) moves the layer down
+    // to the scroll offset, so taken relative to the layer: where it will sit
+    // on screen. Raw viewport coordinates put the wipe scrollY too high.
+    const layerTop = el.closest(".page-layer")?.getBoundingClientRect().top ?? 0;
+    const raw = el.getBoundingClientRect();
+    const s = new DOMRect(raw.x, raw.y - layerTop, raw.width, raw.height);
     const b = origin.rect;
     const r = Math.min(origin.radius, b.width / 2, b.height / 2);
     // The real button hides; global.css also keeps the page behind visible
