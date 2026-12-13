@@ -184,6 +184,15 @@ const releaseScrollLock = () => {
   }
 };
 
+// "overlay-open" counts only shells that aren't closing, so the desktop New
+// Game button returns the moment Back is pressed instead of after the outgoing
+// page's exit animation (modal-open lasts until unmount).
+let openShellCount = 0;
+const setOverlayOpen = (delta: number) => {
+  openShellCount = Math.max(0, openShellCount + delta);
+  document.documentElement.classList.toggle("overlay-open", openShellCount > 0);
+};
+
 /**
  * Shared scaffold for every full-screen overlay page (create / edit / detail):
  * fixed overlay + entrance animation, body scroll lock, Escape-to-close, and a
@@ -478,6 +487,12 @@ const PageShell: React.FC<PageShellProps> = ({
     acquireScrollLock();
     return releaseScrollLock;
   }, []);
+
+  React.useLayoutEffect(() => {
+    if (closing) return;
+    setOverlayOpen(1);
+    return () => setOverlayOpen(-1);
+  }, [closing]);
 
   // A page can stay mounted under a sheet; only the top one closes.
   useEscapeKey(() => {
