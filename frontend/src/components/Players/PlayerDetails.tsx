@@ -40,9 +40,6 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
   const winRate = totalGames ? Math.round((wins / totalGames) * 100) : 0;
   const placements = gamesForPlayer.map(g => g.players.find(p => getPlayerName(p.playerId) === player.name)?.placement || 0);
   const avgPlacement = placements.length ? (placements.reduce((a, b) => a + b, 0) / placements.length).toFixed(2) : "-";
-  // Podium rate = share of games finishing in the top 3 (placement 1–3).
-  const podiumCount = placements.filter(p => p >= 1 && p <= 3).length;
-  const podiumRate = placements.length ? Math.round((podiumCount / placements.length) * 100) : 0;
 
   // 5+ player tables are rare; fold those finishes into one "5th+" row so the
   // breakdown stays four rows for nearly everyone.
@@ -121,8 +118,6 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
     : undefined;
   
   const sortedGames = [...gamesForPlayer].sort((a, b) => new Date(b.dateCreated).getTime() - new Date(a.dateCreated).getTime());
-  const firstGameDate = gamesForPlayer.length ? new Date(sortedGames[sortedGames.length - 1].dateCreated).toLocaleDateString() : "-";
-  const lastGameDate = gamesForPlayer.length ? new Date(sortedGames[0].dateCreated).toLocaleDateString() : "-";
 
   // Calculate color distribution from deck combinations
   const colorDistribution = React.useMemo(() => {
@@ -140,65 +135,34 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
   return (
     <>
       <div className="player-details">
-        {/* Key Stats Cards */}
         <div className="player-stats-cards">
           <div className="stat-card stat-card-primary">
             <div className="stat-label">Score</div>
             <div className="stat-value">{formatPoints(player.score)}</div>
+            <div className="stat-card-sub">{player.average.toFixed(2)} avg</div>
           </div>
           <div className="stat-card stat-card-accent">
             <div className="stat-label">Games</div>
             <div className="stat-value">{totalGames}</div>
-          </div>
-          <div className="stat-card stat-card-accent">
-            <div className="stat-label">Wins</div>
-            <div className="stat-value">{wins}</div>
+            <div className="stat-card-sub">{deckDiversity} deck{deckDiversity === 1 ? "" : "s"}</div>
           </div>
           <div className="stat-card stat-card-accent">
             <div className="stat-label">Win Rate</div>
             <div className="stat-value">{winRate}%</div>
+            <div className="stat-card-sub">{wins} win{wins === 1 ? "" : "s"}</div>
           </div>
         </div>
 
-        {/* Secondary Stats */}
-        <div className="player-secondary-stats">
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Average Score</div>
-            <div className="secondary-stat-value">{player.average.toFixed(2)}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Most Common Place</div>
-            <div className="secondary-stat-value">#{player.mostCommonPlacement}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Avg Finish</div>
-            <div className="secondary-stat-value">{avgPlacement === "-" ? "-" : `#${avgPlacement}`}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Podium Rate</div>
-            <div className="secondary-stat-value">{totalGames ? `${podiumRate}%` : "-"}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Time Played</div>
-            <div className="secondary-stat-value">{player.estimatedMinutesPlayed ? formatPlayTime(player.estimatedMinutesPlayed) : '-'}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Decks Played</div>
-            <div className="secondary-stat-value">{deckDiversity}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">First Game</div>
-            <div className="secondary-stat-value">{firstGameDate}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Last Game</div>
-            <div className="secondary-stat-value">{lastGameDate}</div>
-          </div>
-        </div>
+        {player.estimatedMinutesPlayed ? (
+          <div className="player-meta-line">{formatPlayTime(player.estimatedMinutesPlayed)} played</div>
+        ) : null}
 
         {totalGames > 0 && (
           <div className="finishes-section">
-            <h2 className="section-heading">Finishes</h2>
+<div className="finishes-heading">
+              <h2 className="section-heading">Finishes</h2>
+              <span className="finishes-avg">avg #{avgPlacement}</span>
+            </div>
             <div className="finishes-strip" aria-hidden="true">
               {finishRows.map(r => r.count > 0 && (
                 <span key={r.place} className={`finish-seg finish-${r.place}`} style={{ flexGrow: r.count }} />
