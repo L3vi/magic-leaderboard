@@ -36,7 +36,7 @@ const COLUMN_CLASS: Record<SortKey, string> = {
   games: "games-col",
 };
 
-const SKELETON_ROWS = 7;
+const SKELETON_ROWS = 8;
 
 /**
  * Players component for the Magic Leaderboard app.

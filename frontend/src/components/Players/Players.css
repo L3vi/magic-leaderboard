@@ -182,16 +182,16 @@
     gap: 0;
   }
 
-  /* Size rows so 8 exactly fill the screen from the top of the list to the
-     bottom edge, so the first view looks full. The floating nav covers the
-     last row; .tab-content's bottom padding lets it scroll clear. The 5px is
-     the collapsed gap between rows; the two extra 5px in --rows-space are the
-     first row's top margin and the last row's bottom margin. svh, not vh/dvh,
-     so rows don't resize as iOS Safari's toolbar shows and hides.
-     --list-top is measured in Players.tsx; 107px is its value on an iPhone
-     before the first measure lands. */
+  /* Size rows so all 8 fit between the top of the list and the top of the
+     floating nav (its 64px + 10px margin + safe-area lift, plus a 6px gap).
+     The 5px is the collapsed gap between rows; the two extra 5px in
+     --rows-space are the first row's top margin and the last row's bottom
+     margin. svh, not vh/dvh, so rows don't resize as iOS Safari's toolbar
+     shows and hides. --list-top is measured in Players.tsx; 107px is its
+     value on an iPhone before the first measure lands. */
   .player-row {
-    --rows-space: calc(100svh - var(--list-top, 107px) - 10px);
+    --nav-clear: calc(var(--navbar-height) + 16px + env(safe-area-inset-bottom));
+    --rows-space: calc(100svh - var(--list-top, 107px) - 10px - var(--nav-clear));
     --row-h: clamp(48px, calc((var(--rows-space) + 5px) / 8 - 5px), 108px);
     box-sizing: border-box;
     min-height: var(--row-h);
@@ -271,9 +271,9 @@
     min-height: calc(100vh - var(--header-height) * 2 - 0.5rem - 1px - var(--navbar-height) - 4px);
   }
   /* Real phone rows have a fixed height (--row-h); growing would make the
-     shimmer rows a different size from the rows that replace them. At that
-     height 7 overrun the area above the nav, so clip rather than scroll, and
-     fade the clip so the cut-off row doesn't end in a hard edge. */
+     shimmer rows a different size from the rows that replace them. Clip
+     rather than scroll if they overrun, and fade the clip so a cut-off row
+     doesn't end in a hard edge. */
   .leaderboard-skeleton {
     max-height: calc(100vh - var(--header-height) * 2 - 0.5rem - 1px - var(--navbar-height) - 4px);
     overflow: hidden;
