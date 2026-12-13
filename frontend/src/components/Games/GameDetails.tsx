@@ -18,13 +18,12 @@ interface GameDetailsProps {
   dateCreated: string;
   notes?: string;
   players: Player[];
-  winner?: Player;
   onClose: () => void;
   onPlayerClick?: (playerName: string) => void;
   onCommanderClick?: (deckName: string) => void;
 }
 
-const GameDetails: React.FC<GameDetailsProps> = ({ id, dateCreated, notes, players, winner, onClose, onPlayerClick, onCommanderClick }) => {
+const GameDetails: React.FC<GameDetailsProps> = ({ id, dateCreated, notes, players, onClose, onPlayerClick, onCommanderClick }) => {
   const [selectedCard, setSelectedCard] = useState<{ name: string; imageUrl: string; playerId?: string } | null>(null);
   const sortedPlayers = [...players].sort((a, b) => a.placement - b.placement);
   

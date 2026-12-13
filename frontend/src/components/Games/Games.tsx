@@ -126,7 +126,6 @@ const Games: React.FC = () => {
           <div className="game-history-empty">No game history found.</div>
         ) : (
           filteredGames.map(game => {
-            const winner = game.players.find(p => p.placement === 1);
             // Map player IDs to names for GameRow
             const players = game.players.map(p => ({
               playerId: p.playerId,
@@ -134,12 +133,6 @@ const Games: React.FC = () => {
               placement: p.placement,
               commander: p.commander
             }));
-            const winnerObj = winner ? {
-              playerId: winner.playerId,
-              name: getPlayerName(winner.playerId),
-              placement: winner.placement,
-              commander: winner.commander
-            } : undefined;
             return (
               <GameRow
                 key={game.id}
@@ -147,7 +140,6 @@ const Games: React.FC = () => {
                 dateCreated={game.dateCreated}
                 notes={game.notes}
                 players={players}
-                winner={winnerObj}
                 onClick={() => handleGameClick(game.id)}
               />
             );

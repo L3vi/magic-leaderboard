@@ -55,14 +55,6 @@ const GameDetailsPage: React.FC = () => {
     commander: p.commander
   }));
 
-  const winner = game.players.find((p: any) => p.placement === 1);
-  const winnerObj = winner ? {
-    playerId: winner.playerId,
-    name: getPlayerName(winner.playerId),
-    placement: winner.placement,
-    commander: winner.commander
-  } : undefined;
-
   return (
     <DetailsPageShell
       title="Game Details"
@@ -74,7 +66,6 @@ const GameDetailsPage: React.FC = () => {
         dateCreated={game.dateCreated}
         notes={game.notes}
         players={players}
-        winner={winnerObj}
         onClose={handleClose}
         onPlayerClick={handlePlayerClick}
         onCommanderClick={handleCommanderClick}

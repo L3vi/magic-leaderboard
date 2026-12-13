@@ -15,7 +15,6 @@ interface GameRowProps {
   dateCreated: string;
   notes: string;
   players: Player[];
-  winner?: Player;
   onClick?: () => void;
   active?: boolean;
 }
@@ -25,7 +24,6 @@ const GameRow: React.FC<GameRowProps> = ({
   dateCreated,
   notes,
   players,
-  winner,
   onClick,
 }) => {
   return (
@@ -47,7 +45,7 @@ const GameRow: React.FC<GameRowProps> = ({
       <div className="game-row-players">
         {players.map((p, idx) => {
           const commanders = Array.isArray(p.commander) ? p.commander : [p.commander];
-          const isWinner = winner && p.name === winner.name;
+          const isWinner = p.placement === 1;
           const key = JSON.stringify(p.commander) + idx;
           
           const playerDetails = (
