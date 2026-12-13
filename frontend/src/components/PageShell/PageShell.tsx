@@ -86,7 +86,7 @@ const layerVariants: Variants = {
 };
 
 const pushVariants: Variants = {
-  enter: (c: OverlayTransition) => ({ x: c.pop ? -W() * UNDERLAP : c.fromSheet ? 0 : W() }),
+  enter: (c: OverlayTransition) => ({ x: c.fromSheet ? 0 : c.pop ? -W() * UNDERLAP : W() }),
   center: (c: OverlayTransition) => ({ x: 0, transition: c.instant ? NO_T : PUSH_T }),
   // Forward to a sheet: stay put underneath it (the -1 keeps the exit running
   // as long as the sheet's entrance, so this page doesn't vanish early).
