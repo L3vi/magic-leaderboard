@@ -3,6 +3,7 @@ import "../../styles/skeleton.css";
 import "../Awards/Awards.css";
 import "../Stats/StatsHub.css";
 import type { StatsGroup } from "./GameStats";
+import { MILESTONES } from "../Awards/Awards";
 
 /**
  * Shimmer stand-ins for the Stats tab. The section headings, card labels and
@@ -142,6 +143,20 @@ const GameStatsSkeleton: React.FC<{ group?: StatsGroup }> = ({ group }) =>
       <h3 className="section-heading">Superlatives</h3>
       <div className="stats-grid award-grid superlatives-grid">
         {SUPERLATIVES.map(([icon, label]) => (
+          <div className="stat-card" key={label}>
+            <div className="award-card-icon" aria-hidden="true">{icon}</div>
+            <div className="stat-label">{label}</div>
+            <Bar className="stat-skeleton-value stat-skeleton-value--name" />
+            <Bar className="stat-skeleton-subtext superlative-skeleton-sub" />
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div className="stats-section milestones">
+      <h3 className="section-heading">Milestones</h3>
+      <div className="stats-grid award-grid superlatives-grid">
+        {MILESTONES.map(([icon, label]) => (
           <div className="stat-card" key={label}>
             <div className="award-card-icon" aria-hidden="true">{icon}</div>
             <div className="stat-label">{label}</div>

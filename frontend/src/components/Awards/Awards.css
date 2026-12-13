@@ -89,12 +89,12 @@
 }
 
 /* Four cards: 2×2 on a phone, one row on desktop, never 3 + 1. */
-.superlatives-grid {
+.stats-grid.superlatives-grid {
   grid-template-columns: repeat(4, 1fr);
 }
 
 @media (max-width: 768px) {
-  .superlatives-grid {
+  .stats-grid.superlatives-grid {
     grid-template-columns: 1fr 1fr;
   }
 }

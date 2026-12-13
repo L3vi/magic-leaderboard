@@ -28,10 +28,17 @@ import type { CardImageCache } from '../types';
 
 const COLLECTION_CHUNK = 75; // Scryfall's max identifiers per /cards/collection request
 
-// Names currently being fetched by an in-flight pre-fetch pass. Lets concurrent
-// callers (e.g. an app-wide trigger + a per-tab one) skip commanders already in
-// flight instead of issuing duplicate Scryfall requests.
-const inFlightNames = new Set<string>();
+// Pre-fetch passes still running. A concurrent caller (e.g. the app-wide
+// trigger + a per-tab one) waits on the pass already fetching a name rather
+// than requesting it again.
+interface InFlightPass {
+  names: Set<string>;
+  done: Promise<void>;
+  // Everyone waiting on this pass, so a caller that skipped these names still
+  // hears when they land (otherwise its view never re-renders with them).
+  listeners: Set<() => void>;
+}
+const inFlightPasses = new Set<InFlightPass>();
 
 /** Pull art_crop + normal/large image URLs off a card (handles double-faced cards). */
 function extractArt(card: any): CardImageCache {
@@ -99,24 +106,38 @@ export async function preFetchCommanderData(
 ): Promise<void> {
   const commanders = collectCommanders(games);
 
-  // A commander needs fetching if EITHER its art or its colors are missing, and
-  // isn't already being fetched by a concurrent pass.
-  const toFetch = commanders.filter(
-    (name) =>
-      (getImageCache(name) === null || getColorCache(name) === null) &&
-      !inFlightNames.has(name)
+  // A commander needs fetching if EITHER its art or its colors are missing.
+  const missing = commanders.filter(
+    (name) => getImageCache(name) === null || getColorCache(name) === null
   );
-
-  if (toFetch.length === 0) {
+  if (missing.length === 0) {
     return;
   }
 
-  toFetch.forEach((name) => inFlightNames.add(name));
+  // Names a concurrent pass is already fetching: wait on that pass instead of
+  // issuing duplicate Scryfall requests.
+  const joined = [...inFlightPasses].filter((pass) => missing.some((n) => pass.names.has(n)));
+  const toFetch = missing.filter((name) => !joined.some((pass) => pass.names.has(name)));
+  if (onProgress) joined.forEach((pass) => pass.listeners.add(onProgress));
+
+  const waits = joined.map((pass) => pass.done);
+  let own: InFlightPass | undefined;
+  if (toFetch.length > 0) {
+    const listeners = new Set<() => void>(onProgress ? [onProgress] : []);
+    own = {
+      names: new Set(toFetch),
+      listeners,
+      done: runPreFetch(toFetch, () => listeners.forEach((fn) => fn())),
+    };
+    inFlightPasses.add(own);
+    waits.push(own.done);
+  }
 
   try {
-    await runPreFetch(toFetch, onProgress);
+    await Promise.all(waits);
   } finally {
-    toFetch.forEach((name) => inFlightNames.delete(name));
+    if (own) inFlightPasses.delete(own);
+    if (onProgress) joined.forEach((pass) => pass.listeners.delete(onProgress));
   }
 }
 
