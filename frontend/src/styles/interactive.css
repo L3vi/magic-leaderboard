@@ -49,13 +49,15 @@
 /* Card-type: anchor in a free corner. */
 .stat-card.clickable,
 .combo-tier-card.clickable,
-.color-stat-card.clickable {
+.color-stat-card.clickable,
+.stats-hub-tile.clickable {
   position: relative;
 }
 
 .stat-card.clickable::after,
 .combo-tier-card.clickable::after,
-.color-stat-card.clickable::after {
+.color-stat-card.clickable::after,
+.stats-hub-tile.clickable::after {
   content: "›";
   position: absolute;
   top: 0.3rem;
@@ -93,6 +95,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .stat-card.clickable:hover::after,
+  .stats-hub-tile.clickable:hover::after,
   .combo-tier-card.clickable:hover::after,
   .color-stat-card.clickable:hover::after,
   .commander-item.clickable:hover::after,

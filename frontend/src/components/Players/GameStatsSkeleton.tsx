@@ -1,6 +1,8 @@
 import React from "react";
 import "../../styles/skeleton.css";
 import "../Awards/Awards.css";
+import "../Stats/StatsHub.css";
+import type { StatsGroup } from "./GameStats";
 
 /**
  * Shimmer stand-ins for the Stats tab. The section headings, card labels and
@@ -89,12 +91,35 @@ export const StatCardSkeleton: React.FC<{
 
 const SUPERLATIVES = [["⚔️", "Kingslayer"], ["💐", "Bridesmaid"], ["🔥", "Hot Streak"], ["📈", "Comeback Kid"]];
 
-const GameStatsSkeleton: React.FC = () => (
-  <div className="game-stats" aria-busy="true" aria-label="Loading statistics">
-    <h2>Overall Game Statistics</h2>
+const HUB_TILES = [
+  ["Awards", "gold"],
+  ["Season", "purple"],
+  ["Commanders", "blue"],
+  ["Colors", "red"],
+];
 
+const GameStatsSkeleton: React.FC<{ group?: StatsGroup }> = ({ group }) =>
+  !group ? (
+  <div className="stats-hub" aria-busy="true" aria-label="Loading statistics">
+    {HUB_TILES.map(([label, tone]) => (
+      <div className={`stats-hub-tile tone-${tone}`} key={label}>
+        <div className="stats-hub-group">{label}</div>
+        <div className="stats-hub-big">
+          <Bar className="stats-hub-skeleton-big" />
+        </div>
+        <Bar className="stats-hub-skeleton-line" />
+        <div className="stats-hub-tags">
+          <span className="stats-hub-tag">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+          <span className="stats-hub-tag">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+        </div>
+      </div>
+    ))}
+  </div>
+  ) : (
+  <div className="game-stats game-stats-group" aria-busy="true" aria-label="Loading statistics">
+    {group === "awards" && (
+    <>
     <div className="stats-section awards">
-      <h3 className="section-heading">Awards</h3>
       <div className="award-champion">
         <div className="award-champion-icon" aria-hidden="true">🏆</div>
         <div className="award-champion-body">
@@ -126,9 +151,11 @@ const GameStatsSkeleton: React.FC = () => (
         ))}
       </div>
     </div>
+    </>
+    )}
 
+    {group === "season" && (
     <div className="stats-section">
-      <h3 className="section-heading">Season Overview</h3>
       <div className="stats-grid">
         {OVERVIEW_LABELS.map((label, i) => (
           <StatCardSkeleton
@@ -139,9 +166,10 @@ const GameStatsSkeleton: React.FC = () => (
         ))}
       </div>
     </div>
+    )}
 
+    {group === "commanders" && (
     <div className="stats-section">
-      <h3 className="section-heading">Commander Performance</h3>
       <div className="stats-grid">
         {ACCOLADE_LABELS.map((label) => (
           <StatCardSkeleton
@@ -174,9 +202,10 @@ const GameStatsSkeleton: React.FC = () => (
         ))}
       </div>
     </div>
+    )}
 
+    {group === "colors" && (
     <div className="stats-section">
-      <h3 className="section-heading">Colors</h3>
       <div className="stats-grid">
         <StatCardSkeleton label="Most Common Color" valueClass="stat-skeleton-value--badge" subtext />
         <StatCardSkeleton label="Top Combination" subtext />
@@ -187,7 +216,8 @@ const GameStatsSkeleton: React.FC = () => (
 
       <ComboSectionsSkeleton />
     </div>
+    )}
   </div>
-);
+  );
 
 export default GameStatsSkeleton;

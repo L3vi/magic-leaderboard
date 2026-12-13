@@ -11,6 +11,15 @@
   border: 1px solid var(--border);
 }
 
+/* On a group's own page the page itself is the panel. */
+.game-stats.game-stats-group {
+  margin-top: 0;
+  padding: var(--spacing-xl);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
 .game-stats h2 {
   margin: 0 0 2rem 0;
   font-size: 1.5rem;

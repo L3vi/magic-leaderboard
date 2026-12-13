@@ -65,7 +65,6 @@ const Awards: React.FC = () => {
 
   return (
     <div className="stats-section awards">
-      <h3 className="section-heading">Awards</h3>
       {champion && (
         <div
           className={`award-champion${championNames.length === 1 ? " clickable" : ""}`}

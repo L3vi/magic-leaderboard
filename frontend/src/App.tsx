@@ -14,6 +14,7 @@ import ColorStatsPage from "./pages/ColorStatsPage";
 import ComboStatsPage from "./pages/ComboStatsPage";
 import AllCombinationsPage from "./pages/AllCombinationsPage";
 import CommanderStatsPage from "./pages/CommanderStatsPage";
+import StatsGroupPage from "./pages/StatsGroupPage";
 import NewGamePage from "./pages/NewGamePage";
 import NewSessionPage from "./pages/NewSessionPage";
 import ManageSeasonPage from "./pages/ManageSeasonPage";
@@ -188,6 +189,10 @@ function OverlayRoutes({ location }: { location: ReturnType<typeof useLocation> 
       <Route path="/players/:playerName/commanders" element={<PlayerCommandersPage />} />
       <Route path="/players/:playerName" element={<PlayerDetailsPage />} />
       <Route path="/games/:gameId" element={<GameDetailsPage />} />
+      <Route path="/stats/awards" element={<StatsGroupPage group="awards" />} />
+      <Route path="/stats/season" element={<StatsGroupPage group="season" />} />
+      <Route path="/stats/commanders" element={<StatsGroupPage group="commanders" />} />
+      <Route path="/stats/colors" element={<StatsGroupPage group="colors" />} />
       <Route path="/stats/colors/:color" element={<ColorStatsPage />} />
       <Route path="/stats/combos" element={<AllCombinationsPage />} />
       <Route path="/stats/combos/:comboKey" element={<ComboStatsPage />} />
@@ -207,7 +212,10 @@ function AnimatedRoutes() {
   // Determine if we're on a detail/modal page
   const isDetailPage = location.pathname.startsWith('/players/') || 
                        location.pathname.startsWith('/games/') ||
-                       location.pathname.startsWith('/stats/colors/') ||
+                       location.pathname === '/stats/awards' ||
+                       location.pathname === '/stats/season' ||
+                       location.pathname === '/stats/commanders' ||
+                       location.pathname.startsWith('/stats/colors') ||
                        location.pathname.startsWith('/stats/combos') ||
                        location.pathname.startsWith('/stats/tiers/') ||
                        location.pathname.startsWith('/stats/commanders/') ||

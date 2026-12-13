@@ -123,7 +123,7 @@ export function computeBridesmaid(players: Player[], games: Game[]): Superlative
   const winners = leaders(seconds, names, 1);
   if (winners.length === 0) return null;
   const n = seconds.get(players.find((p) => p.name === winners[0])!.id)!;
-  return { winners, detail: `${plural(n, "2nd-place finish", "2nd-place finishes")}${winners.length > 1 ? " each" : ""}` };
+  return { winners, detail: `Second place ${plural(n, "time")}${winners.length > 1 ? " each" : ""}` };
 }
 
 export function computeHotStreak(players: Player[], games: Game[]): Superlative | null {

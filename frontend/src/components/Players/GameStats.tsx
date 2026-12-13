@@ -10,6 +10,7 @@ import { scorePlacement } from "../../services/dataService";
 import { COLOR_MAP, COLOR_HEX, TIER_LABELS, colorKey, COMBO_NAMES } from "../../utils/colorCombos";
 import { encodeCommanderKey } from "../../utils/commanderKey";
 import Awards, { Superlatives } from "../Awards/Awards";
+import StatsHub from "../Stats/StatsHub";
 import GameStatsSkeleton, {
   ColorCardsSkeleton,
   ComboSectionsSkeleton,
@@ -103,7 +104,10 @@ const CommanderThumbnail: React.FC<CommanderThumbnailProps> = ({ name, artName, 
     </div>
   );
 };
-const GameStats: React.FC = () => {
+export type StatsGroup = "awards" | "season" | "commanders" | "colors";
+
+// No group: the tab's front page of group tiles. A group: that group's page.
+const GameStats: React.FC<{ group?: StatsGroup }> = ({ group }) => {
   const navigate = useNavigate();
   const { games, loading } = useSession();
   // Bump on each prefetch completion so the stats memo recomputes with the
@@ -499,7 +503,7 @@ const GameStats: React.FC = () => {
   // swapping out an empty state. (games still holds the previous season's
   // list during a switch, so this also keeps stale figures from flashing.)
   if (loading) {
-    return <GameStatsSkeleton />;
+    return <GameStatsSkeleton group={group} />;
   }
 
   // Inviting empty state instead of a wall of zeros + "N/A" badges when the
@@ -549,16 +553,21 @@ const GameStats: React.FC = () => {
       <span key={i} className="combo-pip" style={{ background: COLOR_HEX[c] }} title={COLOR_MAP[c]} />
     ));
 
+  if (!group) {
+    return <StatsHub stats={stats} colorsPending={colorsPending} />;
+  }
+
   return (
-    <div className="game-stats">
-      <h2>Overall Game Statistics</h2>
+    <div className="game-stats game-stats-group">
+      {group === "awards" && (
+        <>
+          <Awards />
+          <Superlatives />
+        </>
+      )}
 
-      <Awards />
-      <Superlatives />
-
-      {/* Core Game Stats */}
+      {group === "season" && (
       <div className="stats-section">
-        <h3 className="section-heading">Season Overview</h3>
         <div className="stats-grid">
           <div className="stat-card">
             <div className="stat-label">Total Games</div>
@@ -583,10 +592,10 @@ const GameStats: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
-      {/* Commander Stats */}
+      {group === "commanders" && (
       <div className="stats-section">
-        <h3 className="section-heading">Commander Performance</h3>
 
         {(stats.commanderPlayCount > 0 || stats.mostWinsCommander || stats.bestWinRateCommander) && (
           <div className="stats-grid">
@@ -648,10 +657,10 @@ const GameStats: React.FC = () => {
           <div className="commander-item empty">No commander data</div>
         )}
       </div>
+      )}
 
-      {/* Colors */}
+      {group === "colors" && (
       <div className="stats-section">
-        <h3 className="section-heading">Colors</h3>
         <div className="stats-grid">
           {colorsPending ? (
             <>
@@ -802,6 +811,7 @@ const GameStats: React.FC = () => {
           </>
         )}
       </div>
+      )}
     </div>
   );
 };
