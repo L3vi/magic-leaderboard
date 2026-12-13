@@ -78,7 +78,8 @@
 .commander-item.clickable::after,
 .commander-stat-item.clickable::after,
 .combo-row.clickable::after,
-.combo-list-row.clickable::after {
+.combo-list-row.clickable::after,
+.award-champion.clickable::after {
   content: "›";
   margin-left: auto;
   padding-left: 0.5rem;
@@ -97,7 +98,8 @@
   .commander-item.clickable:hover::after,
   .commander-stat-item.clickable:hover::after,
   .combo-row.clickable:hover::after,
-  .combo-list-row.clickable:hover::after {
+  .combo-list-row.clickable:hover::after,
+  .award-champion.clickable:hover::after {
     opacity: 1;
     transform: translateX(2px);
   }

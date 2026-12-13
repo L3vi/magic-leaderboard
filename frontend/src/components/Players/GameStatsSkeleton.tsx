@@ -1,5 +1,6 @@
 import React from "react";
 import "../../styles/skeleton.css";
+import "../Awards/Awards.css";
 
 /**
  * Shimmer stand-ins for the Stats tab. The section headings, card labels and
@@ -86,9 +87,45 @@ export const StatCardSkeleton: React.FC<{
   </div>
 );
 
+const SUPERLATIVES = [["⚔️", "Kingslayer"], ["💐", "Bridesmaid"], ["🔥", "Hot Streak"], ["📈", "Comeback Kid"]];
+
 const GameStatsSkeleton: React.FC = () => (
   <div className="game-stats" aria-busy="true" aria-label="Loading statistics">
     <h2>Overall Game Statistics</h2>
+
+    <div className="stats-section awards">
+      <h3 className="section-heading">Awards</h3>
+      <div className="award-champion">
+        <div className="award-champion-icon" aria-hidden="true">🏆</div>
+        <div className="award-champion-body">
+          <div className="award-label">Champion</div>
+          <Bar className="award-skeleton-name" />
+          <Bar className="award-skeleton-sub" />
+        </div>
+      </div>
+      <div className="stats-grid award-grid">
+        <div className="stat-card">
+          <div className="award-card-icon" aria-hidden="true">🎯</div>
+          <div className="stat-label">Most Targeted</div>
+          <Bar className="stat-skeleton-value stat-skeleton-value--name" />
+          <Bar className="stat-skeleton-subtext" />
+        </div>
+      </div>
+    </div>
+
+    <div className="stats-section superlatives">
+      <h3 className="section-heading">Superlatives</h3>
+      <div className="stats-grid award-grid superlatives-grid">
+        {SUPERLATIVES.map(([icon, label]) => (
+          <div className="stat-card" key={label}>
+            <div className="award-card-icon" aria-hidden="true">{icon}</div>
+            <div className="stat-label">{label}</div>
+            <Bar className="stat-skeleton-value stat-skeleton-value--name" />
+            <Bar className="stat-skeleton-subtext superlative-skeleton-sub" />
+          </div>
+        ))}
+      </div>
+    </div>
 
     <div className="stats-section">
       <h3 className="section-heading">Season Overview</h3>
