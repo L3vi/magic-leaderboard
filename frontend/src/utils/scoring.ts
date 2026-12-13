@@ -25,3 +25,13 @@ export function formatPoints(points: number): string {
   const rounded = Math.round(points * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
+
+// Places are entered by hand, so "1, 1, 2" means "a tie for 1st, then the next
+// player". Scoring needs the gap after a tie (1, 1, 3), so each finish becomes
+// one more than the number of players who finished strictly ahead of it.
+export function withGapsAfterTies<T extends { placement: number }>(players: readonly T[]): T[] {
+  return players.map((p) => ({
+    ...p,
+    placement: 1 + players.filter((o) => o.placement < p.placement).length,
+  }));
+}

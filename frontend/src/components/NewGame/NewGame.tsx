@@ -29,6 +29,7 @@ import { scryfallFetch } from '../../services/scryfallClient';
 import { getImageCache } from '../../services/cacheService';
 import { peekCommanderArtPreference } from '../../services/playerArtPreferences';
 import { isRealCommander } from '../../utils/commanderKey';
+import { withGapsAfterTies } from '../../utils/scoring';
 
 // CommanderAutocomplete - simple text input with card search
 type CommanderAutocompleteProps = {
@@ -1029,6 +1030,7 @@ const NewGame: React.FC<NewGameProps> = ({ onSubmit, onCancel, initialData, draf
         dateCreated: initialData ? initialData.dateCreated : new Date().toISOString()
       };
 
+      gameData.players = withGapsAfterTies(gameData.players);
       // Sort players by placement (ascending - 1st place first)
       gameData.players.sort((a, b) => a.placement - b.placement);
 
