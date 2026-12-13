@@ -86,9 +86,19 @@ export function useCollapseOnScroll(ref: RefObject<HTMLElement | null>, enabled 
       if (!frame) frame = requestAnimationFrame(update);
     };
 
+    // A sheet (New/Edit Game) closes back to a full bar. Expanded once the
+    // sheet covers it, not on close: the closing sheet shrinks into the +,
+    // measured where it sits, so the + must not move under it.
+    const body = document.body.classList;
+    const sheets = new MutationObserver(() => {
+      if (body.contains("sheet-open") && !body.contains("sheet-expanding")) set(false);
+    });
+    sheets.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
     // Capture, because element scroll events don't bubble to the window.
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => {
+      sheets.disconnect();
       document.removeEventListener("scroll", onScroll, { capture: true });
       if (frame) cancelAnimationFrame(frame);
     };
