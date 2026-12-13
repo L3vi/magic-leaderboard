@@ -5,34 +5,23 @@ import "./Players.css";
 import "../../styles/skeleton.css";
 import { usePlayerScores } from "../../hooks/useApi";
 import { useSession } from "../../context/SessionContext";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { formatPoints } from "../../utils/scoring";
 
-type SortKey = "name" | "score" | "average" | "weightedAverage" | "games";
 type SortOrder = "asc" | "desc";
 
 // Key order is column order; PlayerRow renders its cells in the same order.
+// Points and the plain average live on each player's page; the list shows
+// only what decides the ranking.
+type SortKey = "name" | "weightedAverage" | "games";
+
 const COLUMN_LABELS: Record<SortKey, string> = {
   name: "Name",
   weightedAverage: "Weighted Average",
-  average: "Average",
-  score: "Score",
   games: "Games",
-};
-
-const COMPACT_LABELS: Record<SortKey, string> = {
-  name: "Name",
-  score: "Pts",
-  weightedAverage: "W.Avg",
-  average: "Avg",
-  games: "GP",
 };
 
 const COLUMN_CLASS: Record<SortKey, string> = {
   name: "player-name",
   weightedAverage: "weighted-avg-col",
-  average: "player-average",
-  score: "player-score",
   games: "games-col",
 };
 
@@ -52,7 +41,6 @@ const Players: React.FC = () => {
   const navigate = useNavigate();
   const scoresData = usePlayerScores();
   const { loading } = useSession();
-  const isCompact = useMediaQuery("(max-width: 639px)");
 
   // Compact rows are sized so 8 fill the screen below the list (Players.css),
   // which needs the list's page offset. offsetTop, not getBoundingClientRect,
@@ -85,27 +73,21 @@ const Players: React.FC = () => {
         const bValue = b.gameCount as number;
         return sortOrder === "asc" ? aValue - bValue : bValue - aValue;
       });
-    } else if (sortKey === "weightedAverage") {
+    } else {
       players.sort((a, b) => {
         const aValue = a.weightedAverage as number;
         const bValue = b.weightedAverage as number;
-        return sortOrder === "asc" ? aValue - bValue : bValue - aValue;
-      });
-    } else {
-      players.sort((a, b) => {
-        const aValue = a[sortKey as keyof typeof scoresData[0]] as number;
-        const bValue = b[sortKey as keyof typeof scoresData[0]] as number;
         return sortOrder === "asc" ? aValue - bValue : bValue - aValue;
       });
     }
     return players;
   }, [scoresData, sortKey, sortOrder]);
 
-  // Determine if current sort shows top rankings (medals for score/average/weightedAverage descending only).
+  // Ranks and medals only make sense when sorted by rating, best first.
   // Suppressed when nobody has played yet, so an empty season doesn't award medals to a 0–0–0 board.
   const hasResults = useMemo(() => scoresData.some((p) => p.gameCount > 0), [scoresData]);
   const showTopRankings = useMemo(() => {
-    return hasResults && (sortKey === "score" || sortKey === "average" || sortKey === "weightedAverage") && sortOrder === "desc";
+    return hasResults && sortKey === "weightedAverage" && sortOrder === "desc";
   }, [hasResults, sortKey, sortOrder]);
 
   // Tied players share a medal: rank by distinct values as shown on screen, so
@@ -114,9 +96,7 @@ const Players: React.FC = () => {
     if (!showTopRankings) return undefined;
     const shown = (p: typeof scoresData[0]): string | undefined => {
       if (!p.gameCount) return undefined;
-      if (sortKey === "score") return formatPoints(p.score);
-      const v = sortKey === "average" ? p.average : p.weightedAverage;
-      return v === undefined ? undefined : v.toFixed(2);
+      return p.weightedAverage === undefined ? undefined : p.weightedAverage.toFixed(2);
     };
     const distinct: string[] = [];
     const byName = new Map<string, number>();
@@ -127,7 +107,7 @@ const Players: React.FC = () => {
       byName.set(p.name, distinct.length);
     }
     return byName;
-  }, [showTopRankings, sortedPlayers, sortKey]);
+  }, [showTopRankings, sortedPlayers]);
 
   // Keyboard navigation for sortable headers
   const handleHeaderKeyDown = (
@@ -184,7 +164,7 @@ const Players: React.FC = () => {
             onClick={() => handleSort(key)}
             onKeyDown={(e) => handleHeaderKeyDown(e, key)}
           >
-            {isCompact ? COMPACT_LABELS[key] : COLUMN_LABELS[key]}
+            {COLUMN_LABELS[key]}
             <span
               className="sort-arrow"
               style={{
@@ -226,6 +206,7 @@ const Players: React.FC = () => {
               gamesPlayed: playerScore.gameCount,
             }}
             rank={ranks?.get(playerScore.name)}
+            showRank={!!ranks}
             onClick={() => handlePlayerClick(playerScore)}
           />
         ))}

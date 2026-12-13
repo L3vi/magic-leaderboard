@@ -220,7 +220,7 @@
     gap: 0;
   }
 
-  /* An even table: four equal stat columns, Name a little wider. flex-basis 0
+  /* An even table: equal stat columns, Name twice as wide. flex-basis 0
      so header and row cells get identical widths regardless of content. */
   .leaderboard-col,
   .player-row > span {
@@ -231,7 +231,7 @@
   /* Left padding keeps names off the podium rows' medal bar; right padding
      keeps a shrunk-to-fit name off the bold W.Avg beside it. */
   .leaderboard-col.player-name {
-    flex-grow: 1.4;
+    flex-grow: 2;
     padding-left: 0.5rem;
     padding-right: 0.375rem;
   }
