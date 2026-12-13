@@ -89,19 +89,19 @@
 }
 
 /* Four cards: 2×2 on a phone, one row on desktop, never 3 + 1. */
-.stats-grid.superlatives-grid {
+.stats-grid.milestones-grid {
   grid-template-columns: repeat(4, 1fr);
 }
 
 @media (max-width: 768px) {
-  .stats-grid.superlatives-grid {
+  .stats-grid.milestones-grid {
     grid-template-columns: 1fr 1fr;
   }
 }
 
 /* The details wrap to two lines in the half-width phone cards. */
 @media (max-width: 768px) {
-  .stat-skeleton-subtext.superlative-skeleton-sub {
+  .stat-skeleton-subtext.milestone-skeleton-sub {
     height: 2.4rem;
   }
 }

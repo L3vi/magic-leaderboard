@@ -3,14 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useSession } from "../../context/SessionContext";
 import { formatPlayTime } from "../../utils/formatTime";
 import { COLOR_MAP } from "../../utils/colorCombos";
-import {
-  computeBridesmaid,
-  computeChampion,
-  computeComebackKid,
-  computeHotStreak,
-  computeKingslayer,
-  computeMostTargeted,
-} from "../../utils/awards";
+import { computeChampion, computeMilestones, computeMostTargeted } from "../../utils/awards";
+import { getCachedCommanderColors } from "../../utils/commanderColorCache";
 import "./StatsHub.css";
 
 export interface HubStats {
@@ -40,17 +34,16 @@ const StatsHub: React.FC<{ stats: HubStats; colorsPending: boolean }> = ({ stats
   const navigate = useNavigate();
   const { players, games } = useSession();
 
+  // colorsPending flips once commander colors land, so Rainbow Warrior counts.
   const awards = useMemo(() => {
     const champion = computeChampion(players, games);
-    const others = [
-      ["Most Targeted", computeMostTargeted(players, games)],
-      ["Kingslayer", computeKingslayer(players, games, champion?.winners.map((w) => w.name) ?? [])],
-      ["Bridesmaid", computeBridesmaid(players, games)],
-      ["Hot Streak", computeHotStreak(players, games)],
-      ["Comeback Kid", computeComebackKid(players, games)],
-    ] as const;
-    return { champion, given: others.filter(([, r]) => r).map(([label]) => label) };
-  }, [players, games]);
+    const given = [
+      ...(computeMostTargeted(players, games) ? ["Most Targeted"] : []),
+      ...computeMilestones(players, games, getCachedCommanderColors).map((m) => m.label),
+    ];
+    return { champion, given };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [players, games, colorsPending]);
 
   const colors = stats.colorStats.filter((c) => c.playCount > 0).sort((a, b) => b.winRate - a.winRate);
   const bestColor = colors[0];
@@ -64,7 +57,7 @@ const StatsHub: React.FC<{ stats: HubStats; colorsPending: boolean }> = ({ stats
       tone: "gold",
       big: championNames.length ? championNames.join(" & ") : "No champion yet",
       line: championNames.length
-        ? `${championNames.length > 1 ? "Co-champions" : "Champion"}${awards.given.length ? `, with ${plural(awards.given.length, "more award")} inside` : ""}`
+        ? `${championNames.length > 1 ? "Co-champions" : "Champion"}${awards.given.length ? `, plus ${awards.given.length} more inside` : ""}`
         : "Awards appear once games are logged",
       tags: awards.given.slice(0, 3),
     },

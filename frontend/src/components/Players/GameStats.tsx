@@ -9,7 +9,7 @@ import { formatPlayTime } from "../../utils/formatTime";
 import { scorePlacement } from "../../services/dataService";
 import { COLOR_MAP, COLOR_HEX, TIER_LABELS, colorKey, COMBO_NAMES } from "../../utils/colorCombos";
 import { encodeCommanderKey } from "../../utils/commanderKey";
-import Awards, { Milestones, Superlatives } from "../Awards/Awards";
+import Awards, { Milestones } from "../Awards/Awards";
 import StatsHub from "../Stats/StatsHub";
 import GameStatsSkeleton, {
   ColorCardsSkeleton,
@@ -563,7 +563,6 @@ const GameStats: React.FC<{ group?: StatsGroup }> = ({ group }) => {
       {group === "awards" && (
         <>
           <Awards />
-          <Superlatives />
           <Milestones colorVersion={colorVersion} />
         </>
       )}

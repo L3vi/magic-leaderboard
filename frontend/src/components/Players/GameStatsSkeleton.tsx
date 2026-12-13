@@ -3,7 +3,7 @@ import "../../styles/skeleton.css";
 import "../Awards/Awards.css";
 import "../Stats/StatsHub.css";
 import type { StatsGroup } from "./GameStats";
-import { MILESTONES } from "../Awards/Awards";
+import { MILESTONES } from "../../utils/awards";
 
 /**
  * Shimmer stand-ins for the Stats tab. The section headings, card labels and
@@ -90,8 +90,6 @@ export const StatCardSkeleton: React.FC<{
   </div>
 );
 
-const SUPERLATIVES = [["⚔️", "Kingslayer"], ["💐", "Bridesmaid"], ["🔥", "Hot Streak"], ["📈", "Comeback Kid"]];
-
 const HUB_TILES = [
   ["Awards", "gold"],
   ["Season", "purple"],
@@ -139,29 +137,15 @@ const GameStatsSkeleton: React.FC<{ group?: StatsGroup }> = ({ group }) =>
       </div>
     </div>
 
-    <div className="stats-section superlatives">
-      <h3 className="section-heading">Superlatives</h3>
-      <div className="stats-grid award-grid superlatives-grid">
-        {SUPERLATIVES.map(([icon, label]) => (
-          <div className="stat-card" key={label}>
-            <div className="award-card-icon" aria-hidden="true">{icon}</div>
-            <div className="stat-label">{label}</div>
-            <Bar className="stat-skeleton-value stat-skeleton-value--name" />
-            <Bar className="stat-skeleton-subtext superlative-skeleton-sub" />
-          </div>
-        ))}
-      </div>
-    </div>
-
     <div className="stats-section milestones">
       <h3 className="section-heading">Milestones</h3>
-      <div className="stats-grid award-grid superlatives-grid">
+      <div className="stats-grid award-grid milestones-grid">
         {MILESTONES.map(([icon, label]) => (
           <div className="stat-card" key={label}>
             <div className="award-card-icon" aria-hidden="true">{icon}</div>
             <div className="stat-label">{label}</div>
             <Bar className="stat-skeleton-value stat-skeleton-value--name" />
-            <Bar className="stat-skeleton-subtext superlative-skeleton-sub" />
+            <Bar className="stat-skeleton-subtext milestone-skeleton-sub" />
           </div>
         ))}
       </div>

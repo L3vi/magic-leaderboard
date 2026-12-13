@@ -293,3 +293,43 @@ export function computeRainbowWarrior(
   const counts = new Map([...identities].map(([id, s]) => [id, s.size]));
   return winnerDetail(counts, players, 2, (n, _, tied) => `${n} different color combinations${tied ? " each" : ""}`);
 }
+
+// Display order: the four picked first, then the rest.
+export const MILESTONES = [
+  ["⚔️", "Kingslayer"],
+  ["💐", "Bridesmaid"],
+  ["🔥", "Hot Streak"],
+  ["📈", "Comeback Kid"],
+  ["👑", "Most Wins"],
+  ["💥", "Glass Cannon"],
+  ["📏", "Mr. Consistent"],
+  ["🏋️", "Iron Player"],
+  ["🧪", "Deck Tinkerer"],
+  ["🤝", "Loyalist"],
+  ["🌈", "Rainbow Warrior"],
+] as const;
+
+export function computeMilestones(
+  players: Player[],
+  games: Game[],
+  colorsOf: (commander: string) => string[]
+): { icon: string; label: string; result: Superlative }[] {
+  const championNames = computeChampion(players, games)?.winners.map((w) => w.name) ?? [];
+  const byLabel: Record<(typeof MILESTONES)[number][1], Superlative | null> = {
+    Kingslayer: computeKingslayer(players, games, championNames),
+    Bridesmaid: computeBridesmaid(players, games),
+    "Hot Streak": computeHotStreak(players, games),
+    "Comeback Kid": computeComebackKid(players, games),
+    "Most Wins": computeMostWins(players, games),
+    "Glass Cannon": computeGlassCannon(players, games),
+    "Mr. Consistent": computeMrConsistent(players, games),
+    "Iron Player": computeIronPlayer(players, games),
+    "Deck Tinkerer": computeDeckTinkerer(players, games),
+    Loyalist: computeLoyalist(players, games),
+    "Rainbow Warrior": computeRainbowWarrior(players, games, colorsOf),
+  };
+  return MILESTONES.flatMap(([icon, label]) => {
+    const result = byLabel[label];
+    return result ? [{ icon, label, result }] : [];
+  });
+}
