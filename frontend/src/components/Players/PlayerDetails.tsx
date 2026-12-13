@@ -43,6 +43,14 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
   // Podium rate = share of games finishing in the top 3 (placement 1–3).
   const podiumCount = placements.filter(p => p >= 1 && p <= 3).length;
   const podiumRate = placements.length ? Math.round((podiumCount / placements.length) * 100) : 0;
+
+  // 5+ player tables are rare; fold those finishes into one "5th+" row so the
+  // breakdown stays four rows for nearly everyone.
+  const finishRows = [1, 2, 3, 4, 5].map(place => {
+    const count = placements.filter(p => (place === 5 ? p >= 5 : p === place)).length;
+    return { place, count, pct: totalGames ? Math.round((count / totalGames) * 100) : 0 };
+  }).filter(r => r.place <= 4 || r.count > 0);
+  const maxFinishCount = Math.max(1, ...finishRows.map(r => r.count));
   
   // Get unique deck combinations (treating companion pairs as single decks)
   const deckCombinations = gamesForPlayer
@@ -187,6 +195,29 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
             <div className="secondary-stat-value">{lastGameDate}</div>
           </div>
         </div>
+
+        {totalGames > 0 && (
+          <div className="finishes-section">
+            <h2 className="section-heading">Finishes</h2>
+            <div className="finishes-strip" aria-hidden="true">
+              {finishRows.map(r => r.count > 0 && (
+                <span key={r.place} className={`finish-seg finish-${r.place}`} style={{ flexGrow: r.count }} />
+              ))}
+            </div>
+            <ul className="finishes-list">
+              {finishRows.map(r => (
+                <li key={r.place} className={`finish-row finish-${r.place}`}>
+                  <span className="finish-place">{r.place === 5 ? "5th+" : ["1st", "2nd", "3rd", "4th"][r.place - 1]}</span>
+                  <span className="finish-bar">
+                    <span className="finish-fill" style={{ width: `${(r.count / maxFinishCount) * 100}%` }} />
+                  </span>
+                  <span className="finish-count">{r.count}</span>
+                  <span className="finish-pct">{r.pct}%</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Entry point to the full cross-session commander list. */}
         {onViewCommanders && (
