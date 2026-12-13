@@ -16,11 +16,11 @@
 }
 
 /* ===================== */
-/* Key Stats Cards - 2x2 Grid */
+/* Key Stats Cards */
 /* ===================== */
 .player-stats-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.75rem;
 }
 
@@ -44,45 +44,6 @@
 
 .stat-card-accent .stat-value {
   color: var(--accent);
-}
-
-/* ===================== */
-/* Secondary Stats - Single Column */
-/* ===================== */
-.player-secondary-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-
-.secondary-stat {
-  background: var(--background);
-  border-left: 3px solid var(--border-primary);
-  border-radius: var(--radius-md);
-  padding: 0.75rem 1rem;
-  transition: all 0.2s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .secondary-stat:hover {
-    background: var(--background-elevated);
-    box-shadow: 0 2px 8px rgba(139, 92, 246, 0.1);
-  }
-}
-
-.secondary-stat-label {
-  font-size: 0.875rem;
-  color: var(--text-muted);
-  font-weight: 500;
-  margin-bottom: 0.25rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.secondary-stat-value {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--foreground);
 }
 
 /* ===================== */
@@ -413,16 +374,7 @@
 /* ===================== */
 @media (min-width: 640px) {
   .player-stats-cards {
-    grid-template-columns: repeat(4, 1fr);
     gap: 1rem;
-  }
-
-  .player-secondary-stats {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
-  .secondary-stat {
-    padding: 1rem;
   }
 
   .games-list {
@@ -432,4 +384,110 @@
   .game-item {
     padding: 1rem;
   }
+}
+
+/* ===================== */
+/* Finishes breakdown    */
+/* ===================== */
+.finishes-section {
+  background: var(--background);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+}
+
+.finishes-section .section-heading {
+  margin-bottom: 0.75rem;
+}
+
+.finishes-strip {
+  display: flex;
+  gap: 2px;
+  height: 0.5rem;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 0.875rem;
+}
+
+.finish-seg {
+  flex-basis: 0;
+  background: var(--finish-color);
+}
+
+.finishes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.finish-row {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr 2rem 2.75rem;
+  align-items: center;
+  gap: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.finish-1 { --finish-color: var(--placement-1); }
+.finish-2 { --finish-color: var(--placement-2); }
+.finish-3 { --finish-color: var(--placement-3); }
+.finish-4 { --finish-color: var(--primary-light); }
+.finish-5 { --finish-color: var(--text-muted); }
+
+.finish-place {
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: var(--finish-color);
+}
+
+.finish-bar {
+  height: 0.625rem;
+  background: var(--surface);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.finish-fill {
+  display: block;
+  height: 100%;
+  background: var(--finish-color);
+  border-radius: 999px;
+}
+
+.finish-count {
+  text-align: right;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.finish-pct {
+  text-align: right;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.stat-card-sub {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.player-meta-line {
+  margin-top: -0.75rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.finishes-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.finishes-avg {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }

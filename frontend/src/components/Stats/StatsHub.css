@@ -1,0 +1,80 @@
+.stats-hub {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.stats-hub-tile {
+  --tone: 139, 92, 246;
+  --tone-text: #a78bfa;
+  padding: 1.25rem 1.25rem 1.125rem;
+  border-radius: 16px;
+  border: 1px solid rgba(var(--tone), 0.4);
+  background: linear-gradient(160deg, rgba(var(--tone), 0.18), var(--surface) 60%);
+  min-width: 0;
+}
+
+.stats-hub-tile.tone-gold { --tone: 251, 191, 36; --tone-text: #fbbf24; }
+.stats-hub-tile.tone-blue { --tone: 56, 189, 248; --tone-text: #7dd3fc; }
+.stats-hub-tile.tone-red { --tone: 239, 68, 68; --tone-text: #fca5a5; }
+
+.stats-hub-group {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tone-text);
+}
+
+.stats-hub-big {
+  margin-top: 0.875rem;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.stats-hub-line {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.stats-hub-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.875rem;
+}
+
+.stats-hub-tag {
+  font-size: 0.75rem;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.6);
+  border-radius: 999px;
+  padding: 0.3rem 0.625rem;
+}
+
+.stats-hub-skeleton-big {
+  display: block;
+  width: 8rem;
+  height: 1.9rem;
+}
+
+.stats-hub-skeleton-line {
+  display: block;
+  width: 80%;
+  height: 0.9rem;
+  margin-top: 0.3rem;
+}
+
+@media (max-width: 639px) {
+  .stats-hub {
+    grid-template-columns: 1fr;
+    gap: 0.875rem;
+    margin-top: 1rem;
+  }
+}

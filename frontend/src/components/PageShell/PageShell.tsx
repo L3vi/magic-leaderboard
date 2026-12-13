@@ -3,6 +3,8 @@ import { motion, usePresence, useMotionValue, useTransform, type Variants, type 
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useScrollRestoration } from "../../hooks/useScrollRestoration";
 import { useSwipeDownToClose } from "../../hooks/useSwipeDownToClose";
+import { useSwipeToClose } from "../../hooks/useSwipeToClose";
+import { useSwipeBack, usePeekLayer } from "../../context/SwipeBackContext";
 import { useOverlayTransition, type OverlayTransition } from "../../context/OverlayTransitionContext";
 import { historyIndex, getHistoryTitle, setHistoryTitle } from "../../context/historyTitles";
 import { markOwnBack } from "../../context/edgeSwipe";
@@ -195,6 +197,15 @@ const releaseScrollLock = () => {
   }
 };
 
+// "overlay-open" counts only shells that aren't closing, so the desktop New
+// Game button returns the moment Back is pressed instead of after the outgoing
+// page's exit animation (modal-open lasts until unmount).
+let openShellCount = 0;
+const setOverlayOpen = (delta: number) => {
+  openShellCount = Math.max(0, openShellCount + delta);
+  document.documentElement.classList.toggle("overlay-open", openShellCount > 0);
+};
+
 /**
  * Shared scaffold for every full-screen overlay page (create / edit / detail):
  * fixed overlay + entrance animation, body scroll lock, Escape-to-close, and a
@@ -222,7 +233,10 @@ const PageShell: React.FC<PageShellProps> = ({
   // Freeze the navigation this page was opened by, for its entrance.
   const [openedBy] = React.useState(transition);
 
-  const [idx] = React.useState(historyIndex);
+  // Drawn under a page being swiped away: this is the page Back lands on.
+  const peekLayer = usePeekLayer();
+  const swipeBack = useSwipeBack();
+  const [idx] = React.useState(() => peekLayer?.idx ?? historyIndex());
   React.useEffect(() => {
     if (!loading) setHistoryTitle(idx, title);
   }, [idx, title, loading]);
@@ -539,16 +553,27 @@ const PageShell: React.FC<PageShellProps> = ({
     return releaseScrollLock;
   }, []);
 
+  React.useLayoutEffect(() => {
+    if (closing) return;
+    setOverlayOpen(1);
+    return () => setOverlayOpen(-1);
+  }, [closing]);
+
   // A page can stay mounted under a sheet; only the top one closes.
   useEscapeKey(() => {
     const shells = document.querySelectorAll(".page-shell");
     if (shells[shells.length - 1] === shellRef.current) onClose();
   });
 
-  // Sheet: pull down to close; the sheet follows the finger through `offset`.
-  // Push pages have no swipe of ours: iOS's own edge swipe goes Back, in Safari
-  // and the home-screen app, and running both slid the page out twice.
+  // Push: swipe right from the left edge. Sheet: pull down. The page follows
+  // the finger through `offset`, which is also what the open/close animation drives.
   const offset = useMotionValue(0);
+  useSwipeToClose(shellRef, offset, onClose, swipeBack, !isSheet && !growing && !peekLayer);
+  // Under a swipe, start a third of the way off to the left and slide in with
+  // the drag, as in iOS.
+  const peekX = useTransform(peekLayer?.drag ?? offset, (v) =>
+    peekLayer ? -W() * UNDERLAP * (1 - Math.min(1, v / W())) : 0
+  );
   useSwipeDownToClose(scrollRef, offset, onClose, isSheet, ".page-shell__header", !growing);
   // A pull shrinks the sheet off the nav bar, and Safari spots it the same way
   // ("sheet-sliding" above), so the nav hides for the length of the pull.
@@ -661,7 +686,8 @@ const PageShell: React.FC<PageShellProps> = ({
       className="page-layer"
       variants={layerVariants}
       custom={openedBy}
-      initial="enter"
+      initial={peekLayer ? false : "enter"}
+      style={peekLayer ? { zIndex: 99 } : undefined}
       animate="center"
       exit="exit"
     >
@@ -707,8 +733,9 @@ const PageShell: React.FC<PageShellProps> = ({
         origin ? expandVariants : growing ? appearVariants : isSheet ? sheetVariants : pushVariants
       }
       custom={openedBy}
+      {...(peekLayer ? { initial: false, exit: { opacity: 0, transition: NO_T } } : {})}
       style={{
-        ...(isSheet ? { y: offset } : { x: offset }),
+        ...(isSheet ? { y: offset } : { x: peekLayer ? peekX : offset }),
         ...(growing
           ? { x: pullX, scale: pullScale, originY: 0, borderRadius: pullRadius }
           : {}),

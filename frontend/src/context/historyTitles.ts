@@ -19,6 +19,24 @@ export const setHistoryTitle = (idx: number | undefined, title: string) => {
 export const getHistoryTitle = (idx: number | undefined) =>
   idx === undefined ? undefined : titles.get(idx);
 
+// The route behind each position, so the edge swipe can draw the page it is
+// heading back to under the one being dragged away.
+export interface HistoryEntry {
+  pathname: string;
+  search: string;
+  hash: string;
+  state: unknown;
+  key: string;
+}
+const entries = new Map<number, HistoryEntry>();
+
+export const setHistoryEntry = (idx: number | undefined, entry: HistoryEntry) => {
+  if (idx !== undefined) entries.set(idx, entry);
+};
+
+export const getHistoryEntry = (idx: number | undefined) =>
+  idx === undefined ? undefined : entries.get(idx);
+
 /**
  * Leave an overlay by going back `steps` entries when the app's own history
  * has them, so a later Back doesn't reopen the page just closed. On a page

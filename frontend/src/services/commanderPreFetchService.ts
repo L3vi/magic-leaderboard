@@ -9,8 +9,7 @@
  * request, each carrying image_uris + color_identity. A whole season's ~75
  * unique commanders collapses into 1–2 requests instead of ~150.
  *
- * Fallback path: names Scryfall can't match exactly (e.g. "A // B" MDFC names,
- * or user typos) come back in `not_found`; those few are resolved one at a time
+ * Fallback path: names Scryfall can't match exactly (e.g. user typos) come back in `not_found`; those few are resolved one at a time
  * via the fuzzy /cards/named endpoint, which also returns art + colors together.
  *
  * Every request funnels through scryfallFetch, so pacing/retry is handled centrally.
@@ -29,16 +28,29 @@ import type { CardImageCache } from '../types';
 
 const COLLECTION_CHUNK = 75; // Scryfall's max identifiers per /cards/collection request
 
-// Names currently being fetched by an in-flight pre-fetch pass. Lets concurrent
-// callers (e.g. an app-wide trigger + a per-tab one) skip commanders already in
-// flight instead of issuing duplicate Scryfall requests.
-const inFlightNames = new Set<string>();
+// Pre-fetch passes still running. A concurrent caller (e.g. the app-wide
+// trigger + a per-tab one) waits on the pass already fetching a name rather
+// than requesting it again.
+interface InFlightPass {
+  names: Set<string>;
+  done: Promise<void>;
+  // Everyone waiting on this pass, so a caller that skipped these names still
+  // hears when they land (otherwise its view never re-renders with them).
+  listeners: Set<() => void>;
+}
+const inFlightPasses = new Set<InFlightPass>();
 
 /** Pull art_crop + normal/large image URLs off a card (handles double-faced cards). */
 function extractArt(card: any): CardImageCache {
   const uris = card?.image_uris || card?.card_faces?.[0]?.image_uris;
   if (!uris) return { art: "", full: "" };
   return { art: uris.art_crop || "", full: uris.normal || uris.large || "" };
+}
+
+// /cards/collection matches "A // B" double-faced names as not_found, which
+// pushed them onto the slow serialized fuzzy fallback. The front face matches.
+function frontFace(name: string): string {
+  return name.split(" // ")[0].trim();
 }
 
 /** Collect unique, cleaned commander names across all games. */
@@ -94,24 +106,38 @@ export async function preFetchCommanderData(
 ): Promise<void> {
   const commanders = collectCommanders(games);
 
-  // A commander needs fetching if EITHER its art or its colors are missing, and
-  // isn't already being fetched by a concurrent pass.
-  const toFetch = commanders.filter(
-    (name) =>
-      (getImageCache(name) === null || getColorCache(name) === null) &&
-      !inFlightNames.has(name)
+  // A commander needs fetching if EITHER its art or its colors are missing.
+  const missing = commanders.filter(
+    (name) => getImageCache(name) === null || getColorCache(name) === null
   );
-
-  if (toFetch.length === 0) {
+  if (missing.length === 0) {
     return;
   }
 
-  toFetch.forEach((name) => inFlightNames.add(name));
+  // Names a concurrent pass is already fetching: wait on that pass instead of
+  // issuing duplicate Scryfall requests.
+  const joined = [...inFlightPasses].filter((pass) => missing.some((n) => pass.names.has(n)));
+  const toFetch = missing.filter((name) => !joined.some((pass) => pass.names.has(name)));
+  if (onProgress) joined.forEach((pass) => pass.listeners.add(onProgress));
+
+  const waits = joined.map((pass) => pass.done);
+  let own: InFlightPass | undefined;
+  if (toFetch.length > 0) {
+    const listeners = new Set<() => void>(onProgress ? [onProgress] : []);
+    own = {
+      names: new Set(toFetch),
+      listeners,
+      done: runPreFetch(toFetch, () => listeners.forEach((fn) => fn())),
+    };
+    inFlightPasses.add(own);
+    waits.push(own.done);
+  }
 
   try {
-    await runPreFetch(toFetch, onProgress);
+    await Promise.all(waits);
   } finally {
-    toFetch.forEach((name) => inFlightNames.delete(name));
+    if (own) inFlightPasses.delete(own);
+    if (onProgress) joined.forEach((pass) => pass.listeners.delete(onProgress));
   }
 }
 
@@ -124,7 +150,10 @@ async function runPreFetch(toFetch: string[], onProgress?: () => void): Promise<
     const chunk = toFetch.slice(i, i + COLLECTION_CHUNK);
     // Map lowercased name -> the exact string we'll cache under (what lookups use).
     const requestedByLower = new Map<string, string>();
-    chunk.forEach((name) => requestedByLower.set(name.toLowerCase(), name));
+    chunk.forEach((name) => {
+      requestedByLower.set(name.toLowerCase(), name);
+      requestedByLower.set(frontFace(name).toLowerCase(), name);
+    });
 
     const imageBatch: Record<string, CardImageCache> = {};
     const colorBatch: Record<string, string[]> = {};
@@ -133,7 +162,7 @@ async function runPreFetch(toFetch: string[], onProgress?: () => void): Promise<
       const response = await scryfallFetch("https://api.scryfall.com/cards/collection", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifiers: chunk.map((name) => ({ name })) }),
+        body: JSON.stringify({ identifiers: chunk.map((name) => ({ name: frontFace(name) })) }),
       });
       if (!response.ok) {
         throw new Error(`Scryfall collection responded ${response.status}`);

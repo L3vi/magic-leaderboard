@@ -3,11 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { Player } from "./PlayerRow";
 import { useCommanderArt, useCommanderFullImage, useCommanderArtWithPreference, useCommanderFullImageWithPreference } from "../../hooks/useCommanderArt";
 import { useCommanderColors } from "../../hooks/useCommanderColors";
+import { useRetryingImage } from "../../hooks/useRetryingImage";
 import PartnerCommanderDisplay from "../PartnerCommanderDisplay/PartnerCommanderDisplay";
 import CardModal from "../CardModal/CardModal";
 import { formatPlayTime } from "../../utils/formatTime";
 import { commanderDeckName, encodeCommanderKey } from "../../utils/commanderKey";
 import { scorePlacement } from "../../services/dataService";
+import { formatPoints } from "../../utils/scoring";
 import "./PlayerDetails.css";
 
 interface PlayerDetailsProps {
@@ -38,9 +40,14 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
   const winRate = totalGames ? Math.round((wins / totalGames) * 100) : 0;
   const placements = gamesForPlayer.map(g => g.players.find(p => getPlayerName(p.playerId) === player.name)?.placement || 0);
   const avgPlacement = placements.length ? (placements.reduce((a, b) => a + b, 0) / placements.length).toFixed(2) : "-";
-  // Podium rate = share of games finishing in the top 3 (placement 1–3).
-  const podiumCount = placements.filter(p => p >= 1 && p <= 3).length;
-  const podiumRate = placements.length ? Math.round((podiumCount / placements.length) * 100) : 0;
+
+  // 5+ player tables are rare; fold those finishes into one "5th+" row so the
+  // breakdown stays four rows for nearly everyone.
+  const finishRows = [1, 2, 3, 4, 5].map(place => {
+    const count = placements.filter(p => (place === 5 ? p >= 5 : p === place)).length;
+    return { place, count, pct: totalGames ? Math.round((count / totalGames) * 100) : 0 };
+  }).filter(r => r.place <= 4 || r.count > 0);
+  const maxFinishCount = Math.max(1, ...finishRows.map(r => r.count));
   
   // Get unique deck combinations (treating companion pairs as single decks)
   const deckCombinations = gamesForPlayer
@@ -67,7 +74,7 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
   const mostPlayedCommander: [string[], number] | undefined = mostPlayedDeckEntry ? [mostPlayedDeckEntry[0].split("|"), mostPlayedDeckEntry[1]] : undefined;
 
   // Per-deck record for the "best performing" stat: plays, wins, total placement
-  // points (1st=4 … 4th+=1, the same scoring the leaderboard uses), and the sum
+  // points (1st=4 … last=1, scaled to table size, ties split; the same scoring the leaderboard uses), and the sum
   // of finishing places (for an intuitive average-finish readout).
   const deckStats: Record<string, { plays: number; wins: number; scoreSum: number; placeSum: number }> = {};
   gamesForPlayer.forEach(g => {
@@ -77,7 +84,7 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
     if (!key || !p) return;
     const s = deckStats[key] || (deckStats[key] = { plays: 0, wins: 0, scoreSum: 0, placeSum: 0 });
     s.plays++;
-    s.scoreSum += scorePlacement(p.placement);
+    s.scoreSum += scorePlacement(p.placement, g.players.map(gp => gp.placement));
     s.placeSum += p.placement;
     if (p.placement === 1) s.wins++;
   });
@@ -111,8 +118,6 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
     : undefined;
   
   const sortedGames = [...gamesForPlayer].sort((a, b) => new Date(b.dateCreated).getTime() - new Date(a.dateCreated).getTime());
-  const firstGameDate = gamesForPlayer.length ? new Date(sortedGames[sortedGames.length - 1].dateCreated).toLocaleDateString() : "-";
-  const lastGameDate = gamesForPlayer.length ? new Date(sortedGames[0].dateCreated).toLocaleDateString() : "-";
 
   // Calculate color distribution from deck combinations
   const colorDistribution = React.useMemo(() => {
@@ -130,61 +135,53 @@ const PlayerDetails: React.FC<PlayerDetailsProps> = ({ player, games, players, o
   return (
     <>
       <div className="player-details">
-        {/* Key Stats Cards */}
         <div className="player-stats-cards">
           <div className="stat-card stat-card-primary">
             <div className="stat-label">Score</div>
-            <div className="stat-value">{player.score}</div>
+            <div className="stat-value">{formatPoints(player.score)}</div>
+            <div className="stat-card-sub">{player.average.toFixed(2)} avg</div>
           </div>
           <div className="stat-card stat-card-accent">
             <div className="stat-label">Games</div>
             <div className="stat-value">{totalGames}</div>
-          </div>
-          <div className="stat-card stat-card-accent">
-            <div className="stat-label">Wins</div>
-            <div className="stat-value">{wins}</div>
+            <div className="stat-card-sub">{deckDiversity} deck{deckDiversity === 1 ? "" : "s"}</div>
           </div>
           <div className="stat-card stat-card-accent">
             <div className="stat-label">Win Rate</div>
             <div className="stat-value">{winRate}%</div>
+            <div className="stat-card-sub">{wins} win{wins === 1 ? "" : "s"}</div>
           </div>
         </div>
 
-        {/* Secondary Stats */}
-        <div className="player-secondary-stats">
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Average Score</div>
-            <div className="secondary-stat-value">{player.average.toFixed(2)}</div>
+        {player.estimatedMinutesPlayed ? (
+          <div className="player-meta-line">{formatPlayTime(player.estimatedMinutesPlayed)} played</div>
+        ) : null}
+
+        {totalGames > 0 && (
+          <div className="finishes-section">
+<div className="finishes-heading">
+              <h2 className="section-heading">Finishes</h2>
+              <span className="finishes-avg">avg #{avgPlacement}</span>
+            </div>
+            <div className="finishes-strip" aria-hidden="true">
+              {finishRows.map(r => r.count > 0 && (
+                <span key={r.place} className={`finish-seg finish-${r.place}`} style={{ flexGrow: r.count }} />
+              ))}
+            </div>
+            <ul className="finishes-list">
+              {finishRows.map(r => (
+                <li key={r.place} className={`finish-row finish-${r.place}`}>
+                  <span className="finish-place">{r.place === 5 ? "5th+" : ["1st", "2nd", "3rd", "4th"][r.place - 1]}</span>
+                  <span className="finish-bar">
+                    <span className="finish-fill" style={{ width: `${(r.count / maxFinishCount) * 100}%` }} />
+                  </span>
+                  <span className="finish-count">{r.count}</span>
+                  <span className="finish-pct">{r.pct}%</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Most Common Place</div>
-            <div className="secondary-stat-value">#{player.mostCommonPlacement}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Avg Finish</div>
-            <div className="secondary-stat-value">{avgPlacement === "-" ? "-" : `#${avgPlacement}`}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Podium Rate</div>
-            <div className="secondary-stat-value">{totalGames ? `${podiumRate}%` : "-"}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Time Played</div>
-            <div className="secondary-stat-value">{player.estimatedMinutesPlayed ? formatPlayTime(player.estimatedMinutesPlayed) : '-'}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Decks Played</div>
-            <div className="secondary-stat-value">{deckDiversity}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">First Game</div>
-            <div className="secondary-stat-value">{firstGameDate}</div>
-          </div>
-          <div className="secondary-stat">
-            <div className="secondary-stat-label">Last Game</div>
-            <div className="secondary-stat-value">{lastGameDate}</div>
-          </div>
-        </div>
+        )}
 
         {/* Entry point to the full cross-session commander list. */}
         {onViewCommanders && (
@@ -274,6 +271,7 @@ function CommanderHighlightCard({ title, commander, meta, onCardClick, playerId,
   // primary commander's art here, for the single-commander branch.
   const primaryArt = useCommanderArtWithPreference(commanderArray[0] || "", playerId);
   const primaryFull = useCommanderFullImageWithPreference(commanderArray[0] || "", playerId);
+  const primaryImage = useRetryingImage(primaryArt);
   const commanderName = commanderArray.join(" + ");
 
   return (
@@ -291,9 +289,11 @@ function CommanderHighlightCard({ title, commander, meta, onCardClick, playerId,
           />
         ) : (
           // Single commander display
-          primaryArt && (
+          primaryArt && !primaryImage.failed && (
             <img
-              src={primaryArt}
+              src={primaryImage.src}
+              onError={primaryImage.onError}
+              onLoad={primaryImage.onLoad}
               alt={commanderArray[0]}
               className="commander-thumbnail"
               style={{ cursor: "pointer" }}

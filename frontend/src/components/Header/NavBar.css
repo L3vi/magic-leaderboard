@@ -197,9 +197,10 @@
   transition: all 0.18s;
 }
 
-/* Hide New Game button when modal is open. visibility, not display: the
-   New Game sheet shrinks back into it on close, so it has to keep its spot. */
-.modal-open .nav-fab-desktop {
+/* Hide New Game button while an overlay is open, and while the New Game sheet
+   shrinks back into it. visibility, not display: it has to keep its spot. */
+.overlay-open .nav-fab-desktop,
+.sheet-expanding .nav-fab-desktop {
   visibility: hidden;
 }
 

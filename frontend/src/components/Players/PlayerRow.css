@@ -111,3 +111,17 @@
         padding: 1.5rem 1vw;
     }
 }
+.player-rank {
+    display: inline-block;
+    width: 1.4em;
+    margin-right: 0.35em;
+    font-size: 0.7em;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.player-row.rank-1 .player-rank { color: var(--placement-1); }
+.player-row.rank-2 .player-rank { color: var(--placement-2); }
+.player-row.rank-3 .player-rank { color: var(--placement-3); }
